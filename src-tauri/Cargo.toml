@@ -1,9 +1,9 @@
 [package]
 name = "ned"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
+description = "Non-Euclidean Displays: link any monitor edge to any other"
+authors = ["Frostn1"]
+license = "GPL-3.0"
 repository = "https://github.com/Frostn1/ned"
 edition = "2021"
 
@@ -20,25 +20,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
-tauri-plugin-opener = "2"
+tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-winapi = { version = "0.3.6", features = ["winuser"] }
-chrono = "0.4" 
-tokio = { version = "1", features = ["full"] }
+winapi = { version = "0.3.9", features = ["winuser", "libloaderapi"] }
 
 [features]
 # this feature is used for production builds or when `devPath` points to the filesystem
 # DO NOT REMOVE!!
 custom-protocol = ["tauri/custom-protocol"]
-
-[dependencies.windows]
-version = "0.51"
-features = [
-    "Data_Xml_Dom",
-    "Win32_Foundation",
-    "Win32_Security",
-    "Win32_System_Threading",
-    "Win32_UI_WindowsAndMessaging",
-]

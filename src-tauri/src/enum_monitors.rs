@@ -2,9 +2,15 @@ use std::io::Error;
 use std::mem;
 use std::ptr;
 
+use std::ffi::OsString;
+use std::os::windows::prelude::OsStringExt;
+
 use winapi::shared::minwindef::{LPARAM, TRUE, BOOL};
-use winapi::shared::windef::{HMONITOR, HDC, LPRECT};
-use winapi::um::winuser::{EnumDisplayMonitors, GetMonitorInfoW, MONITORINFOEXW};
+use winapi::shared::windef::{HMONITOR, HDC, LPRECT, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+use winapi::um::winuser::{EnumDisplayMonitors, GetMonitorInfoW, MONITORINFOEXW, SetThreadDpiAwarenessContext};
+
+use crate::border::Border;
+use crate::monitor::Monitor;
 
 
 unsafe extern "system" fn enumerate_monitors_callback(
@@ -14,7 +20,7 @@ unsafe extern "system" fn enumerate_monitors_callback(
     userdata: LPARAM,
 ) -> BOOL {
     // Get the userdata where we will store the result
-    let monitors: &mut Vec<MONITORINFOEXW> = mem::transmute(userdata);
+    let monitors = &mut *(userdata as *mut Vec<MONITORINFOEXW>);
 
     // Initialize the MONITORINFOEXW structure and get a pointer to it
     let mut monitor_info: MONITORINFOEXW = mem::zeroed();
@@ -31,7 +37,7 @@ unsafe extern "system" fn enumerate_monitors_callback(
     TRUE
 }
 
-pub(crate) fn enumerate_monitors() -> Vec<MONITORINFOEXW> {
+fn enumerate_monitors() -> Vec<MONITORINFOEXW> {
     // Define the vector where we will store the result
     let mut monitors = Vec::<MONITORINFOEXW>::new();
     let userdata = &mut monitors as *mut _;
@@ -52,4 +58,22 @@ pub(crate) fn enumerate_monitors() -> Vec<MONITORINFOEXW> {
     }
 
     monitors
+}
+
+/// Monitors in physical pixels, matching the coordinates the mouse hook sees.
+pub(crate) fn list_monitors() -> Vec<Monitor> {
+    unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    enumerate_monitors()
+        .iter()
+        .map(|monitor| {
+            let len = monitor.szDevice.iter().position(|c| *c == 0).unwrap_or(monitor.szDevice.len());
+            let r = monitor.rcMonitor;
+            Monitor {
+                name: OsString::from_wide(&monitor.szDevice[..len]).to_string_lossy().into_owned(),
+                border: Border { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+                width: r.right - r.left,
+                height: r.bottom - r.top,
+            }
+        })
+        .collect()
 }

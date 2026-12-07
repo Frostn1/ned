@@ -1,67 +1,57 @@
 mod border;
-mod cursor;
 mod db;
+mod edges;
 mod enum_monitors;
+mod hook;
 mod monitor;
 
-use std::time::Duration;
-use std::{ffi::OsString, os::windows::prelude::OsStringExt};
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 
-use cursor::check_cursor;
-use db::{read_from_db, write_new_monitors};
-use serde_json::Value;
+use serde::Serialize;
+use tauri::{AppHandle, Manager};
 
-use crate::border::Border;
-use crate::{enum_monitors::enumerate_monitors, monitor::Monitor};
+use crate::db::Config;
+use crate::enum_monitors::list_monitors;
+use crate::monitor::Monitor;
 
+#[derive(Serialize)]
+struct Snapshot {
+    monitors: Vec<Monitor>,
+    config: Config,
+}
+
+fn config_path(app: &AppHandle) -> PathBuf {
+    app.path().app_data_dir().expect("no app data folder").join("links.json")
+}
+
+fn apply(config: &Config) -> Vec<Monitor> {
+    let monitors = list_monitors();
+    hook::set_state(monitors.clone(), config.links.clone());
+    hook::ENABLED.store(config.enabled, Ordering::Relaxed);
+    monitors
+}
+
+/// Re-reads the monitor layout too, so the UI picks up a display change on open.
 #[tauri::command]
-fn search_monitors() {
-    let mut monitors: Vec<Monitor> = vec![];
-    for monitor in enumerate_monitors() {
-        let name = match &monitor.szDevice[..].iter().position(|c| *c == 0) {
-            Some(len) => OsString::from_wide(&monitor.szDevice[0..*len]),
-            None => OsString::from_wide(&monitor.szDevice[0..monitor.szDevice.len()]),
-        };
-        let curr_border = Border {
-            left: monitor.rcMonitor.left,
-            top: monitor.rcMonitor.top,
-            right: monitor.rcMonitor.right,
-            bottom: monitor.rcMonitor.bottom,
-        };
-        let width = i32::abs(curr_border.left - curr_border.right);
-        let height = i32::abs(curr_border.top - curr_border.bottom);
-        monitors.push(Monitor {
-            name: name.clone().into_string().unwrap(),
-            border: curr_border,
-            width,
-            height,
-        });
-    }
-    write_new_monitors(monitors);
-    // return monitors;
+fn load(app: AppHandle) -> Snapshot {
+    let config = db::read(&config_path(&app));
+    Snapshot { monitors: apply(&config), config }
 }
 
 #[tauri::command]
-fn fetch_monitors() -> Value {
-    // search_monitors();
-    let db = read_from_db();
-    db["monitors"].to_owned()
+fn save(app: AppHandle, config: Config) -> Result<(), String> {
+    apply(&config);
+    db::write(&config_path(&app), &config).map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    db::read_from_db();
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![search_monitors, fetch_monitors])
-        .setup(|_| {
-            // Spawn an async task instead of a blocking thread
-            tauri::async_runtime::spawn(async move {
-                loop {
-                    check_cursor();
-                    tokio::time::sleep(Duration::from_secs(5)).await;
-                }
-            });
-
+        .invoke_handler(tauri::generate_handler![load, save])
+        .setup(|app| {
+            apply(&db::read(&config_path(app.handle())));
+            hook::start();
             Ok(())
         })
         .run(tauri::generate_context!())
