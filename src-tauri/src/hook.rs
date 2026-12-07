@@ -71,25 +71,9 @@ mod tests {
         p
     }
 
-    // Moves the real cursor, so it is opt-in: cargo test -- --ignored --test-threads=1
-    #[test]
-    #[ignore]
-    fn mouse_crossing_a_linked_edge_lands_on_the_other_edge() {
-        let monitors = list_monitors();
-        let primary = monitors.iter().find(|m| m.border.left == 0 && m.border.top == 0).unwrap().clone();
-        // Two-monitor desk: primary's right edge to the other's far left. One monitor: wrap onto itself.
-        let target = monitors.iter().find(|m| m.name != primary.name).unwrap_or(&primary).clone();
-        let edge = |m: &Monitor, side| Edge { monitor: m.name.clone(), side };
-        set_state(monitors, vec![Link { a: edge(&primary, Side::Right), b: edge(&target, Side::Left) }]);
-        ENABLED.store(true, Ordering::Relaxed);
-        start();
-        std::thread::sleep(Duration::from_millis(300));
-
-        let _restore = RestoreCursor(cursor());
-        let b = &primary.border;
-        let y = b.top + (b.bottom - b.top) / 4;
+    fn push_right_from(x: i32, y: i32) -> POINT {
         unsafe {
-            SetCursorPos(b.right - 10, y);
+            SetCursorPos(x, y);
             let mut input: INPUT = std::mem::zeroed();
             input.type_ = INPUT_MOUSE;
             let mi = input.u.mi_mut();
@@ -98,11 +82,35 @@ mod tests {
             assert_eq!(SendInput(1, &mut input, std::mem::size_of::<INPUT>() as i32), 1);
         }
         std::thread::sleep(Duration::from_millis(300));
+        cursor()
+    }
 
-        let landed = cursor();
-        let t = &target.border;
-        let expected_y = t.top + (t.bottom - t.top) / 4;
+    // Moves the real cursor, so it is opt-in: cargo test -- --ignored --test-threads=1
+    #[test]
+    #[ignore]
+    fn mouse_crossing_a_portal_lands_on_the_other_end() {
+        let monitors = list_monitors();
+        let primary = monitors.iter().find(|m| m.border.left == 0 && m.border.top == 0).unwrap().clone();
+        // Two-monitor desk: primary's right edge to the other's far left. One monitor: wrap onto itself.
+        let target = monitors.iter().find(|m| m.name != primary.name).unwrap_or(&primary).clone();
+        // The lower half of primary's right edge leads to the upper half of target's left edge.
+        let a = Edge { monitor: primary.name.clone(), side: Side::Right, start: 0.5, end: 1.0 };
+        let b = Edge { monitor: target.name.clone(), side: Side::Left, start: 0.0, end: 0.5 };
+        set_state(monitors, vec![Link { a, b }]);
+        ENABLED.store(true, Ordering::Relaxed);
+        start();
+        std::thread::sleep(Duration::from_millis(300));
+
+        let _restore = RestoreCursor(cursor());
+        let (p, t) = (&primary.border, &target.border);
+        let (ph, th) = (p.bottom - p.top, t.bottom - t.top);
+
+        let landed = push_right_from(p.right - 10, p.top + ph * 3 / 4);
+        let expected_y = t.top + th / 4;
         assert_eq!(landed.x, t.left + 4, "landed at ({}, {})", landed.x, landed.y);
         assert!((landed.y - expected_y).abs() <= 2, "landed at ({}, {}), expected y {}", landed.x, landed.y, expected_y);
+
+        let outside = push_right_from(p.right - 10, p.top + ph / 4);
+        assert_eq!(outside.x, p.right - 1, "the upper half is not part of the portal");
     }
 }
