@@ -1,7 +1,20 @@
-# Tauri + React + Typescript
+# ned
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Non-Euclidean Displays for Windows. Link any monitor edge to any other edge: the cursor that leaves one comes out of the other, at the same point along it.
 
-## Recommended IDE Setup
+## Use
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+1. Open ned. Your monitors are drawn to scale.
+2. Click an edge, then the edge the cursor should come out of. Links work both ways.
+3. Delete a link from the list, or turn teleporting off with the toggle.
+
+Links are saved in `%APPDATA%\com.ned.app\links.json`. Teleporting runs while ned is open.
+
+## Develop
+
+```
+bun install
+bun run tauri dev
+cd src-tauri && cargo test                                  # edge mapping
+cd src-tauri && cargo test -- --ignored --test-threads=1    # real mouse hook; moves your cursor
+```
