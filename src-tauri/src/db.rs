@@ -1,42 +1,30 @@
-use std::path::{Path, PathBuf};
-use std::{fs, path};
+use std::fs;
+use std::path::Path;
 
-use crate::monitor::Monitor;
+use serde::{Deserialize, Serialize};
 
-// const DB_FILE_PATH: String =;
+use crate::edges::Link;
 
-fn try_open_db(file_path: String) {
-    if Path::new(&file_path).exists() {
-        // let srcdir = PathBuf::from(&file_path);
-        // println!("{:?}", fs::canonicalize(&srcdir));
-        return;
-    }
-    println!("creating file");
-    fs::write(file_path, b"{\"displays\":[]}").expect("Unable to write file");
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Config {
+    pub enabled: bool,
+    pub links: Vec<Link>,
 }
 
-pub(crate) fn read_from_db() -> serde_json::Value {
-    try_open_db("displays.json".to_owned());
-
-    let content = fs::read_to_string("displays.json").expect("file couldn't open");
-    let json: serde_json::Value =
-        serde_json::from_str(if !content.is_empty() { &content } else { "{\"displays\":[]}" })
-            .expect("JSON was not well-formatted");
-    json
+impl Default for Config {
+    fn default() -> Self {
+        Config { enabled: true, links: vec![] }
+    }
 }
 
-pub(crate) fn write_new_monitors(new_monitors: Vec<Monitor>) {
-    let db = read_from_db();
-    // let mut final_monitors: Vec<Monitor> = vec![];
+pub(crate) fn read(path: &Path) -> Config {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
 
-    println!("known monitors");
-    if let serde_json::Value::Array(knowns) = &db["displays"] {
-        for known_monitor in knowns {
-            println!("{:?}", known_monitor);
-        }
-    }
-    println!("new monitors");
-    for new_monitor in new_monitors {
-        println!("{:?}", new_monitor);
-    }
+pub(crate) fn write(path: &Path, config: &Config) -> std::io::Result<()> {
+    fs::create_dir_all(path.parent().expect("config path has a parent"))?;
+    fs::write(path, serde_json::to_string_pretty(config)?)
 }
