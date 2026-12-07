@@ -15,7 +15,7 @@
 
 Windows only lets the cursor cross where two monitors touch. ned lets you link any two edges yourself, so leaving one edge puts the cursor on another, at the same point along it. Wrap the right edge of your last screen around to the left edge of your first, or make a portal between two screens that don't touch.
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Limits](#limits) · [Develop](#develop)
+[Download](#download) · [How it works](#how-it-works) · [Examples](#examples) · [Limits](#limits) · [Develop](#develop)
 
 <p align="center">
   <img src="docs/ned-ui.png" width="600" alt="The ned window: two 2560x1440 displays drawn to scale, Display 1 right linked to Display 2 left in blue, Display 1 top linked to Display 1 bottom in green, and a list of both links with Delete buttons">
@@ -39,7 +39,7 @@ Monitors sit side by side, but nothing says the cursor has to stop at a dead edg
 - **DPI aware.** The hook and the monitor list both use per-monitor DPI v2, so everything is in physical pixels on mixed-scale setups.
 - **Links work both ways.** One link from A to B also takes the cursor from B to A.
 
-## Quick start
+## Download
 
 1. Download `ned_<version>_x64-setup.exe` from the [latest release](https://github.com/Frostn1/ned/releases/latest) and run it. The installer and `ned.exe` are signed with Azure Artifact Signing.
 2. Open ned. Your monitors are drawn to scale.
@@ -47,12 +47,26 @@ Monitors sit side by side, but nothing says the cursor has to stop at a dead edg
 
 Links and the on/off switch are saved in `%APPDATA%\com.ned.app\links.json`.
 
+## Examples
+
+- **Wrap around.** Link the right edge of your rightmost screen to the left edge of your leftmost one. Keep going right and you come back on the left.
+- **Portal.** Link the edges of two screens that don't touch, so the cursor jumps between them without crossing a third.
+- **Top to side.** Link a top edge to a left or right edge. The position maps by fraction, so the middle of the top edge comes out halfway down the side.
+
 ## Limits
 
 - Windows only.
 - Teleporting runs while the ned window is open. Closing the window quits ned.
 - An edge belongs to one link at a time. A new link on that edge replaces the old one.
 - Links are stored by Windows display name (`\.\DISPLAY1`). If Windows renumbers your displays, link them again.
+
+## Docs
+
+| Guides | Examples |
+|---|---|
+| [Download](#download) | [Wrap around](#examples) |
+| [How it works](#how-it-works) | [Portal](#examples) |
+| [Develop](#develop) | [Top to side](#examples) |
 
 ## Develop
 
