@@ -99,6 +99,60 @@
     .steps li, .how li { grid-template-columns: 48px 1fr; }
   }
 </style>
+<style>
+  :root { --o: #38bdf8; --ink: #0a0a0b; --paper: #ededef; --grey: #8a8f98; --tertiary: #5c616b; --line: 1px; --hairline: rgba(255,255,255,.08); --panel: #141518; --pad: clamp(20px, 4vw, 64px); }
+  html { scroll-padding-top: 44px; }
+  body { color: var(--paper); background: var(--ink); font-family: "Inter Tight", Inter, system-ui, sans-serif; font-size: 13px; }
+  a, button { transition: color 150ms ease-out, border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out; }
+  .top, .top.dark { background: rgba(10,10,11,.92); color: var(--paper); border-bottom: 1px solid var(--hairline); backdrop-filter: blur(14px); }
+  .bar { height: 44px; }
+  .logo { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .bar nav { gap: clamp(14px, 2vw, 26px); color: var(--grey); font-size: 12px; font-weight: 500; }
+  .bar nav a:hover { color: var(--paper); text-decoration: none; }
+  .hero { position: relative; background-color: var(--ink); background-image: radial-gradient(circle, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 24px 24px; }
+  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-bottom: 1px solid var(--hairline); }
+  .hero-body { min-height: min(720px, calc(100vh - 44px)); padding-top: clamp(64px, 9vw, 132px); padding-bottom: clamp(64px, 9vw, 132px); }
+  h1 { color: var(--paper); font-size: clamp(92px, 17vw, 240px); font-weight: 600; letter-spacing: -.06em; }
+  .lede { color: var(--grey); font-size: clamp(19px, 1.8vw, 26px); font-weight: 500; letter-spacing: -.01em; }
+  .cta { gap: 20px; }
+  .dl { gap: 10px; padding: 12px 16px; border: 1px solid var(--hairline); border-radius: 8px; background: #1c1d21; color: var(--paper); box-shadow: none; font: 500 12px var(--mono); }
+  .dl:hover, .dl:active { transform: none; border-color: rgba(255,255,255,.18); box-shadow: none; background: #222328; }
+  .dl::before { color: var(--grey); }
+  .gh { color: var(--grey); font-size: 13px; font-weight: 500; text-decoration: none; }
+  .gh:hover { color: var(--paper); }
+  .note { color: var(--tertiary); font-size: 11px; }
+  .portal .tube { stroke: none; }
+  .portal .bore { stroke: var(--o); stroke-width: 3; }
+  .portal .ball { fill: #fff; stroke: var(--o); stroke-width: 2; }
+  .portal rect:nth-of-type(1), .portal rect:nth-of-type(2) { fill: #121315; stroke: rgba(255,255,255,.08); stroke-width: 1; }
+  .portal rect:nth-of-type(3), .portal rect:nth-of-type(4) { fill: #17181b; }
+  section { padding: clamp(72px, 8vw, 112px) 0; border-bottom: 1px solid var(--hairline); background: var(--ink); }
+  .sec-head { align-items: start; }
+  h2 { color: var(--paper); font-size: clamp(38px, 5vw, 72px); font-weight: 600; line-height: 1; letter-spacing: -.035em; }
+  .sec-head p { color: var(--grey); font-size: clamp(15px, 1.25vw, 18px); font-weight: 500; line-height: 1.55; }
+  .shot { overflow: hidden; border: 1px solid var(--hairline); border-radius: 10px; background: #141518; box-shadow: inset 0 1px rgba(255,255,255,.06); }
+  .shot figcaption { padding: 10px 12px; border-top: 1px solid var(--hairline); background: #141518; color: var(--grey); font-size: 11px; }
+  .steps, .how, .limits { border-top: 1px solid var(--hairline); }
+  .steps li, .how li { grid-template-columns: 48px 1fr; padding: 18px 0; border-bottom: 1px solid var(--hairline); }
+  .steps li::before, .how li::before { color: var(--tertiary); font-size: 11px; }
+  .steps h3, .how h3 { color: var(--paper); font-size: clamp(17px, 1.5vw, 21px); font-weight: 600; letter-spacing: -.01em; }
+  .steps p, .how p, .dark-sec .sec-head p { color: var(--grey); font-size: 14px; font-weight: 500; }
+  code { padding: 2px 5px; border: 1px solid var(--hairline); border-radius: 4px; background: #1c1d21; color: var(--paper); font-size: .88em; }
+  .dark-sec, .download { background: #0d0d0f; color: var(--paper); }
+  .dark-sec code { background: #1c1d21; }
+  .how-grid img { border: 1px solid var(--hairline); border-radius: 10px; background: #141518; }
+  .download .dl { padding: 12px 16px; font-size: 12px; }
+  .dl-row p { color: var(--grey); font-size: 14px; font-weight: 500; }
+  .limits li { padding: 16px 0; border-bottom: 1px solid var(--hairline); color: var(--grey); font-size: clamp(15px, 1.25vw, 18px); font-weight: 500; }
+  footer { background: var(--ink); }
+  .foot-row { padding-top: 32px; color: var(--grey); font-size: 12px; font-weight: 500; }
+  .foot-row a { color: var(--paper); font-weight: 500; }
+  .mark { color: #141518; font-weight: 600; }
+  .note, figcaption, code, .steps li::before, .how li::before { font-family: var(--mono); }
+  .note, code { display: inline-block; border: 1px solid var(--hairline); border-radius: 4px; background: #1c1d21; padding: 3px 6px; }
+  .reveal { transform: translateY(12px); transition: opacity 150ms ease-out, transform 150ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+</style>
 </head>
 <body>
 <header class="top">
@@ -125,8 +179,8 @@
       <p class="note">Signed installer · GPL-3.0 · free</p>
     </div>
     <svg class="portal" viewBox="0 0 600 400" role="img" aria-label="Two monitors. A tube leaves the right edge of the right monitor, runs over the top and comes back into the left edge of the left monitor.">
-      <path class="tube" d="M545 240 H575 V40 H25 V240 H55"/>
-      <path class="bore" d="M545 240 H575 V40 H25 V240 H55"/>
+      <path class="tube" d="M545 240 C625 240 610 40 300 40 C-10 40 -25 240 55 240"/>
+      <path class="bore" d="M545 240 C625 240 610 40 300 40 C-10 40 -25 240 55 240"/>
       <rect x="55" y="130" width="235" height="210" rx="10" fill="#0b0d10"/>
       <rect x="310" y="130" width="235" height="210" rx="10" fill="#0b0d10"/>
       <rect x="69" y="144" width="207" height="182" rx="4" fill="#1b2530"/>
@@ -147,14 +201,14 @@
     </div>
     <div class="window">
       <figure class="shot">
-        <img src="/img/window.png" width="1200" height="1200" alt="The ned window: two 2560 by 1440 displays drawn to scale. Display 1 right is linked to Display 2 left in blue, Display 1 top to Display 1 bottom in green, and both links are listed with Delete buttons.">
-        <figcaption>The real ned window, signed build.</figcaption>
+        <img src="/img/window.png" width="1100" height="720" alt="The ned window: two 2560 by 1440 displays drawn to scale. A portal links the lower half of Display 1 right to Display 2 left, another links Display 1 top to Display 1 bottom, and both are listed in the bar at the bottom.">
+        <figcaption>The real ned window.</figcaption>
       </figure>
       <ol class="steps">
         <li><div><h3>Open ned</h3><p>Your monitors are drawn to scale, in the layout Windows has them.</p></div></li>
-        <li><div><h3>Click an edge, then where it leads</h3><p>The link works both ways. Any edge to any edge, top to side included.</p></div></li>
+        <li><div><h3>Drag an edge onto another edge</h3><p>That makes a portal. It works both ways. Any edge to any edge, top to side included.</p></div></li>
         <li><div><h3>Move the mouse</h3><p>Leave 25% of the way down one edge and you come out 25% of the way along the other.</p></div></li>
-        <li><div><h3>Change your mind</h3><p>Delete a link from the list, or switch teleporting off with one toggle.</p></div></li>
+        <li><div><h3>Shape it</h3><p>Drag a portal&#39;s ends to cover only part of an edge, drag its bar to slide it, press Delete to remove it. One toggle switches teleporting off.</p></div></li>
       </ol>
     </div>
   </div>
@@ -167,7 +221,7 @@
       <p>A low-level mouse hook watches every move. When one crosses a linked edge, ned puts the cursor on the other edge before Windows applies the move.</p>
     </div>
     <div class="how-grid">
-      <img src="/img/how-it-works.png" width="2000" height="2280" loading="lazy" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 25% down Display 1's right edge and lands 25% down Display 2's left edge, 4 px in. ned uses a WH_MOUSE_LL hook on its own thread, per-monitor DPI v2 physical pixels, SetCursorPos on a linked crossing, and swallows the original move.">
+      <img src="/img/how-it-works.png" width="2000" height="2280" loading="lazy" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 50% down Display 1's right edge and lands 50% down Display 2's left edge, 4 px in. ned uses a WH_MOUSE_LL hook on its own thread, per-monitor DPI v2 physical pixels, SetCursorPos on a linked crossing, and swallows the original move.">
       <ol class="how">
         <li><div><h3>WH_MOUSE_LL hook</h3><p>Runs on its own thread with its own message loop, and never blocks, so Windows never drops it.</p></div></li>
         <li><div><h3>Proportional mapping</h3><p>Same fraction along both edges, even when they differ in length or one is horizontal and the other vertical.</p></div></li>
@@ -201,7 +255,7 @@
     <ul class="limits">
       <li>Windows only.</li>
       <li>Teleporting runs while the ned window is open. Closing the window quits ned.</li>
-      <li>An edge belongs to one link at a time. A new link on that edge replaces the old one.</li>
+      <li>Portals on the same edge can&#39;t overlap. A new portal over an old one replaces it.</li>
       <li>Links are stored by Windows display name. If Windows renumbers your displays, link them again.</li>
     </ul>
   </div>

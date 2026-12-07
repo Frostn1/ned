@@ -1,6 +1,6 @@
 const hero = document.querySelector(".hero");
-const top = document.querySelector(".top");
-const onScroll = () => top.classList.toggle("dark", scrollY > hero.offsetHeight - top.offsetHeight);
+const header = document.querySelector(".top");
+const onScroll = () => header.classList.toggle("dark", scrollY > hero.offsetHeight - header.offsetHeight);
 addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
