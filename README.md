@@ -18,9 +18,9 @@ Windows only lets the cursor cross where two monitors touch. ned lets you link a
 [Download](#download) · [How it works](#how-it-works) · [Examples](#examples) · [Limits](#limits) · [Develop](#develop)
 
 <p align="center">
-  <img src="docs/ned-ui.png" width="600" alt="The ned window: two 2560x1440 displays drawn to scale, Display 1 right linked to Display 2 left in blue, Display 1 top linked to Display 1 bottom in green, and a list of both links with Delete buttons">
+  <img src="docs/ned-ui.png" width="600" alt="The ned window: two 2560x1440 displays drawn to scale. A portal links the lower half of Display 1 right to Display 2 left, another links Display 1 top to Display 1 bottom, and both are listed in the bar at the bottom">
   <br>
-  <sub>The real ned window (signed build, 600 px wide): two links made by clicking edges.</sub>
+  <sub>The real ned window: two portals made by dragging edge to edge, one resized to half its edge.</sub>
 </p>
 
 ## The idea
@@ -30,7 +30,7 @@ Monitors sit side by side, but nothing says the cursor has to stop at a dead edg
 ## How it works
 
 <p align="center">
-  <img src="docs/img/how-it-works.png" width="600" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 25% down Display 1's right edge and lands 25% down Display 2's left edge, 4 px in. ned uses a WH_MOUSE_LL hook on its own thread, per-monitor DPI v2 physical pixels, SetCursorPos on a linked crossing, and swallows the original move. Links live in links.json in %APPDATA%\com.ned.app.">
+  <img src="docs/img/how-it-works.png" width="600" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 50% down Display 1's right edge and lands 50% down Display 2's left edge, 4 px in. ned uses a WH_MOUSE_LL hook on its own thread, per-monitor DPI v2 physical pixels, SetCursorPos on a linked crossing, and swallows the original move. Links live in links.json in %APPDATA%\com.ned.app.">
 </p>
 
 - **WH_MOUSE_LL hook.** A low-level mouse hook runs on its own thread with its own message loop. It never blocks, so Windows doesn't drop it.
@@ -43,7 +43,7 @@ Monitors sit side by side, but nothing says the cursor has to stop at a dead edg
 
 1. Download `ned_<version>_x64-setup.exe` from the [latest release](https://github.com/Frostn1/ned/releases/latest) and run it. The installer and `ned.exe` are signed with Azure Artifact Signing.
 2. Open ned. Your monitors are drawn to scale.
-3. Click an edge, then the edge the cursor should come out of. Delete a link from the list, or switch teleporting off with the toggle.
+3. Drag from one edge onto the edge the cursor should come out of. Drag a portal's round ends to cover only part of an edge, drag its bar to slide it, and press Delete to remove it. The toggle switches teleporting off.
 
 Links and the on/off switch are saved in `%APPDATA%\com.ned.app\links.json`.
 
@@ -57,7 +57,7 @@ Links and the on/off switch are saved in `%APPDATA%\com.ned.app\links.json`.
 
 - Windows only.
 - Teleporting runs while the ned window is open. Closing the window quits ned.
-- An edge belongs to one link at a time. A new link on that edge replaces the old one.
+- Portals on the same edge can't overlap. A new portal over an old one replaces it.
 - Links are stored by Windows display name (`\.\DISPLAY1`). If Windows renumbers your displays, link them again.
 
 ## Docs

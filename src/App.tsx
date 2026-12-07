@@ -154,6 +154,107 @@ function App() {
     return [add(add(p, n, out), dir, lift), add(add(q, m, out), dir, lift)];
   }
 
+  const bez = (p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number) => {
+    const u = 1 - t;
+    return {
+      x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+      y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+    };
+  };
+
+  function routedLine(p: Pt, n: Pt, q: Pt, m: Pt, stableP: Pt, stableQ: Pt) {
+    const gaps = all.flatMap((a, i) => all.slice(i + 1).map((b) => {
+      const dx = Math.max(a.x - b.x - b.w, b.x - a.x - a.w, 0);
+      const dy = Math.max(a.y - b.y - b.h, b.y - a.y - a.h, 0);
+      return Math.hypot(dx, dy);
+    })).filter((v) => v > 0);
+    const gap = Math.max(6, (gaps.length ? Math.min(...gaps) : 12) / 2);
+    const margin = Math.max(12, gap, Math.max(maxX - minX, maxY - minY) * 0.03);
+    const ring = { left: minX - margin, top: minY - margin, right: maxX + margin, bottom: maxY + margin };
+    const escapes = (normal: Pt): Side[] => {
+      const perpendicular = { x: -normal.y, y: normal.x };
+      return [normal, perpendicular, { x: -perpendicular.x, y: -perpendicular.y }]
+        .map((dir) => dir.x < 0 ? "left" : dir.x > 0 ? "right" : dir.y < 0 ? "top" : "bottom");
+    };
+    const land = (start: Pt, side: Side) => side === "left" || side === "right"
+      ? { x: side === "left" ? ring.left : ring.right, y: start.y }
+      : { x: start.x, y: side === "top" ? ring.top : ring.bottom };
+    const perimeter = 2 * (ring.right - ring.left + ring.bottom - ring.top);
+    const ringPosition = (point: Pt, side: Side) => ({
+      top: point.x - ring.left,
+      right: ring.right - ring.left + point.y - ring.top,
+      bottom: 2 * (ring.right - ring.left) + ring.bottom - ring.top - point.x + ring.left,
+      left: perimeter - point.y + ring.top,
+    })[side];
+    const ringPoint = (position: number): Pt => {
+      const width = ring.right - ring.left;
+      const height = ring.bottom - ring.top;
+      const t = ((position % perimeter) + perimeter) % perimeter;
+      if (t <= width) return { x: ring.left + t, y: ring.top };
+      if (t <= width + height) return { x: ring.right, y: ring.top + t - width };
+      if (t <= 2 * width + height) return { x: ring.right - t + width + height, y: ring.bottom };
+      return { x: ring.left, y: ring.bottom - t + 2 * width + height };
+    };
+    const ringWalk = (start: Pt, startSide: Side, end: Pt, endSide: Side, clockwise: boolean) => {
+      const from = ringPosition(start, startSide);
+      let to = ringPosition(end, endSide);
+      if (clockwise && to < from) to += perimeter;
+      if (!clockwise && to > from) to -= perimeter;
+      const width = ring.right - ring.left;
+      const height = ring.bottom - ring.top;
+      const baseCorners = [0, width, width + height, 2 * width + height];
+      const corners = baseCorners.flatMap((corner) => [corner - perimeter, corner, corner + perimeter])
+        .filter((corner) => clockwise ? corner > from && corner < to : corner < from && corner > to)
+        .sort((a, b) => clockwise ? a - b : b - a)
+        .map(ringPoint);
+      return [start, ...corners, end];
+    };
+    const clean = (values: Pt[]) => values.filter((v, i) => !i || dist(v, values[i - 1]) > 1e-6).filter((v, i, points) => {
+      if (!i || i === points.length - 1) return true;
+      const before = points[i - 1];
+      const after = points[i + 1];
+      return !((before.x === v.x && v.x === after.x) || (before.y === v.y && v.y === after.y));
+    });
+    const build = (start: Pt, startNormal: Pt, end: Pt, endNormal: Pt, first: Side, second: Side, clockwise: boolean) => {
+      const a = add(start, startNormal, gap);
+      const b = add(end, endNormal, gap);
+      const u = land(a, first);
+      const v = land(b, second);
+      return clean([start, a, ...ringWalk(u, first, v, second, clockwise), b, end]);
+    };
+    const crossesBox = (a: Pt, b: Pt, r: Rect) => {
+      const left = r.x + 1;
+      const right = r.x + r.w - 1;
+      const top = r.y + 1;
+      const bottom = r.y + r.h - 1;
+      if (a.x === b.x) return a.x > left && a.x < right && Math.max(Math.min(a.y, b.y), top) < Math.min(Math.max(a.y, b.y), bottom);
+      return a.y > top && a.y < bottom && Math.max(Math.min(a.x, b.x), left) < Math.min(Math.max(a.x, b.x), right);
+    };
+    const choices = escapes(n).flatMap((first) => escapes(m).flatMap((second) => [true, false].map((clockwise) => {
+      const points = build(stableP, n, stableQ, m, first, second, clockwise);
+      return { first, second, clockwise, points, length: points.slice(1).reduce((sum, point, i) => sum + dist(points[i], point), 0) };
+    }))).filter(({ points }) => points.slice(1).every((point, i) => all.every((r) => !crossesBox(points[i], point, r))));
+    const choice = choices.reduce((best, next) => next.length < best.length ? next : best);
+    const points = build(p, n, q, m, choice.first, choice.second, choice.clockwise);
+    const P = (v: Pt) => `${v.x} ${v.y}`;
+    let path = `M${P(points[0])}`;
+    const samples = [points[0]];
+    for (let i = 1; i < points.length - 1; i++) {
+      const radius = Math.min(24, dist(points[i - 1], points[i]) / 2, dist(points[i], points[i + 1]) / 2);
+      const before = add(points[i], { x: points[i - 1].x - points[i].x, y: points[i - 1].y - points[i].y }, radius / dist(points[i - 1], points[i]));
+      const after = add(points[i], { x: points[i + 1].x - points[i].x, y: points[i + 1].y - points[i].y }, radius / dist(points[i + 1], points[i]));
+      path += ` L${P(before)} Q${P(points[i])} ${P(after)}`;
+      samples.push(before, ...Array.from({ length: 5 }, (_, j) => {
+        const t = (j + 1) / 5;
+        const u = 1 - t;
+        return { x: u * u * before.x + 2 * u * t * points[i].x + t * t * after.x, y: u * u * before.y + 2 * u * t * points[i].y + t * t * after.y };
+      }));
+    }
+    path += ` L${P(points[points.length - 1])}`;
+    samples.push(points[points.length - 1]);
+    return { path, samples };
+  }
+
   function portalShape(l: Link) {
     const la = line(l.a);
     const lb = line(l.b);
@@ -163,21 +264,17 @@ function App() {
     const [ma, mb] = [lerp(a0, a1, 0.5), lerp(b0, b1, 0.5)];
     const [c0, c1] = controls(ma, na, mb, nb, lerp(lerp(...la, 0.5), lerp(...lb, 0.5), 0.5));
     const P = (p: Pt) => `${p.x} ${p.y}`;
-    const centreLine = `M${P(ma)} C${P(c0)} ${P(c1)} ${P(mb)}`;
-    return { a0, a1, b0, b1, ma, mb, c0, c1, centreLine };
+    const cubicSamples = Array.from({ length: 41 }, (_, i) => bez(ma, c0, c1, mb, i / 40));
+    const blocked = cubicSamples.some((p) => all.some((r) => p.x > r.x + 1 && p.x < r.x + r.w - 1 && p.y > r.y + 1 && p.y < r.y + r.h - 1));
+    const stableA = lerp(...la, 0.5);
+    const stableB = lerp(...lb, 0.5);
+    const routed = blocked ? routedLine(ma, na, mb, nb, stableA, stableB) : null;
+    const centreLine = routed?.path ?? `M${P(ma)} C${P(c0)} ${P(c1)} ${P(mb)}`;
+    return { a0, a1, b0, b1, ma, mb, c0, c1, centreLine, samples: routed?.samples ?? cubicSamples };
   }
 
   const shapes = config.links.map(portalShape);
-  const bez = (p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number) => {
-    const u = 1 - t;
-    return {
-      x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-      y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
-    };
-  };
-  const curvePts = shapes.flatMap((s) =>
-    s ? Array.from({ length: 21 }, (_, i) => bez(s.ma, s.c0, s.c1, s.mb, i / 20)) : [],
-  );
+  const curvePts = shapes.flatMap((s) => s?.samples ?? []);
   const vx0 = Math.min(minX, ...curvePts.map((p) => p.x));
   const vy0 = Math.min(minY, ...curvePts.map((p) => p.y));
   const vx1 = Math.max(maxX, ...curvePts.map((p) => p.x));

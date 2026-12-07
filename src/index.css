@@ -19,7 +19,7 @@ button, input { font: inherit; }
 .toggle-input:checked + .toggle-track span { background: #fff; transform: translateX(12px); }
 .toggle-input:focus-visible + .toggle-track { outline: 2px solid #38bdf8; outline-offset: 2px; }
 .canvas { position: relative; flex: 1; min-height: 0; background-color: #0a0a0b; background-image: radial-gradient(circle, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 24px 24px; }
-.canvas-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.canvas-svg { position: absolute; inset: 0 0 74px; width: 100%; height: calc(100% - 74px); touch-action: none; }
 .monitor-name { font-family: Inter, system-ui, sans-serif; letter-spacing: -.01em; }
 .monitor-resolution { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .command-bar { position: absolute; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); min-height: 42px; display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: #141518; }
