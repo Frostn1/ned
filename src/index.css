@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+html, body, #root { height: 100%; background: #0b0d10; }
+
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.flow { stroke-dasharray: 6 8; animation: flow 0.9s linear infinite; }
+
+@keyframes portal-in { from { opacity: 0; } to { opacity: 1; } }
+.portal-in { animation: portal-in 0.35s ease-out; }
+
+@media (prefers-reduced-motion: reduce) { .flow, .portal-in { animation: none; } }

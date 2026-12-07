@@ -4,7 +4,8 @@ export type Monitor = { name: string; border: Border; width: number; height: num
 
 export type Side = "left" | "right" | "top" | "bottom";
 
-export type Edge = { monitor: string; side: Side };
+/** One end of a portal: the part of an edge from `start` to `end`, as fractions along it. */
+export type Edge = { monitor: string; side: Side; start: number; end: number };
 
 export type Link = { a: Edge; b: Edge };
 

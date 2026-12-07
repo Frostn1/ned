@@ -15,14 +15,28 @@ pub(crate) enum Side {
     Bottom,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+fn full_start() -> f64 {
+    0.0
+}
+
+fn full_end() -> f64 {
+    1.0
+}
+
+/// One end of a portal: the part of a monitor edge from `start` to `end`, as fractions along it
+/// (left to right, top to bottom). Links saved before spans existed cover the whole edge.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Edge {
     pub monitor: String,
     pub side: Side,
+    #[serde(default = "full_start")]
+    pub start: f64,
+    #[serde(default = "full_end")]
+    pub end: f64,
 }
 
 /// Works both ways: leaving through `a` comes out of `b`, and leaving through `b` comes out of `a`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Link {
     pub a: Edge,
     pub b: Edge,
@@ -39,22 +53,32 @@ fn contains(b: &Border, p: Point) -> bool {
     p.x >= b.left && p.x < b.right && p.y >= b.top && p.y < b.bottom
 }
 
-/// Start and length of the edge, and the cursor's coordinate along it.
-fn span(b: &Border, side: Side, p: Point) -> (i32, i32, i32) {
+/// First and last pixel of the portal end along its edge.
+fn pixels(b: &Border, e: &Edge) -> (i32, i32) {
+    let (first, len) = match e.side {
+        Side::Left | Side::Right => (b.top, b.bottom - b.top),
+        Side::Top | Side::Bottom => (b.left, b.right - b.left),
+    };
+    let at = |f: f64| first + (f.clamp(0.0, 1.0) * (len - 1) as f64).round() as i32;
+    (at(e.start), at(e.end))
+}
+
+fn along(side: Side, p: Point) -> i32 {
     match side {
-        Side::Left | Side::Right => (b.top, b.bottom - b.top, p.y),
-        Side::Top | Side::Bottom => (b.left, b.right - b.left, p.x),
+        Side::Left | Side::Right => p.y,
+        Side::Top | Side::Bottom => p.x,
     }
 }
 
-/// True when a move from `from` (inside `b`) to `to` goes out through `side`.
+/// True when a move from `from` (inside `b`) to `to` goes out through the portal end `e`.
 /// `to` may sit on the last pixel (Windows clamps at a dead edge) or beyond it (a neighbour monitor).
-fn leaves(b: &Border, side: Side, from: Point, to: Point) -> bool {
-    let (start, len, along) = span(b, side, to);
-    if along < start || along >= start + len {
+fn leaves(b: &Border, e: &Edge, from: Point, to: Point) -> bool {
+    let (first, last) = pixels(b, e);
+    let a = along(e.side, to);
+    if a < first || a > last {
         return false;
     }
-    match side {
+    match e.side {
         Side::Left => to.x <= b.left && to.x < from.x,
         Side::Right => to.x >= b.right - 1 && to.x > from.x,
         Side::Top => to.y <= b.top && to.y < from.y,
@@ -62,13 +86,14 @@ fn leaves(b: &Border, side: Side, from: Point, to: Point) -> bool {
     }
 }
 
-/// The point just inside `dst`'s `dst_side` at the same fraction along it as `p` is along `src`'s `src_side`.
-fn map(src: &Border, src_side: Side, p: Point, dst: &Border, dst_side: Side) -> Point {
-    let (s_start, s_len, along) = span(src, src_side, p);
-    let (d_start, d_len, _) = span(dst, dst_side, p);
-    let offset = (along - s_start) as i64;
-    let mapped = d_start + ((offset * (d_len - 1) as i64 + (s_len - 1) as i64 / 2) / (s_len - 1).max(1) as i64) as i32;
-    match dst_side {
+/// The point just inside the portal end `entry` at the same fraction along it as `p` is along `exit`.
+fn map(src: &Border, exit: &Edge, p: Point, dst: &Border, entry: &Edge) -> Point {
+    let (s_first, s_last) = pixels(src, exit);
+    let (d_first, d_last) = pixels(dst, entry);
+    let offset = (along(exit.side, p) - s_first) as i64;
+    let s_range = (s_last - s_first).max(1) as i64;
+    let mapped = d_first + ((offset * (d_last - d_first) as i64 + s_range / 2) / s_range) as i32;
+    match entry.side {
         Side::Left => Point { x: dst.left + INSET, y: mapped },
         Side::Right => Point { x: dst.right - 1 - INSET, y: mapped },
         Side::Top => Point { x: mapped, y: dst.top + INSET },
@@ -82,11 +107,11 @@ pub(crate) fn teleport(monitors: &[Monitor], links: &[Link], from: Point, to: Po
     let source = monitors.iter().find(|m| contains(&m.border, from))?;
     for link in links {
         for (exit, entry) in [(&link.a, &link.b), (&link.b, &link.a)] {
-            if exit.monitor != source.name || !leaves(&source.border, exit.side, from, to) {
+            if exit.monitor != source.name || !leaves(&source.border, exit, from, to) {
                 continue;
             }
             let dst = border(&entry.monitor)?;
-            return Some(map(&source.border, exit.side, to, dst, entry.side));
+            return Some(map(&source.border, exit, to, dst, entry));
         }
     }
     None
@@ -107,11 +132,12 @@ mod tests {
         vec![m("main", 0, 0, 2560, 1440), m("second", -1920, 139, 1920, 1080)]
     }
 
+    fn end(monitor: &str, side: Side, start: f64, end: f64) -> Edge {
+        Edge { monitor: monitor.into(), side, start, end }
+    }
+
     fn link(am: &str, a: Side, bm: &str, b: Side) -> Link {
-        Link {
-            a: Edge { monitor: am.into(), side: a },
-            b: Edge { monitor: bm.into(), side: b },
-        }
+        Link { a: end(am, a, 0.0, 1.0), b: end(bm, b, 0.0, 1.0) }
     }
 
     fn p(x: i32, y: i32) -> Point {
@@ -164,6 +190,24 @@ mod tests {
         assert_eq!(got, Some(p(-1 - INSET, 139 + 540)));
         let got = teleport(&desk(), &links, p(2559, 5), p(2559, 0));
         assert_eq!(got, Some(p(-1 - INSET, 139 + 1079)));
+    }
+
+    #[test]
+    fn partial_spans_map_onto_each_other() {
+        // Lower half of main's right edge to the middle half of second's left edge.
+        let links = [Link { a: end("main", Side::Right, 0.5, 1.0), b: end("second", Side::Left, 0.25, 0.75) }];
+        let go = |y| teleport(&desk(), &links, p(2550, y), p(2559, y));
+        assert_eq!(go(100), None, "upper half is not part of the portal");
+        assert_eq!(go(720), Some(p(-1920 + INSET, 139 + 270)));
+        assert_eq!(go(1439), Some(p(-1920 + INSET, 139 + 809)));
+        assert_eq!(go(1080), Some(p(-1920 + INSET, 139 + 540)));
+    }
+
+    #[test]
+    fn links_saved_before_spans_cover_the_whole_edge() {
+        let old = r#"{"a":{"monitor":"main","side":"right"},"b":{"monitor":"second","side":"left"}}"#;
+        let link: Link = serde_json::from_str(old).unwrap();
+        assert_eq!(link, Link { a: end("main", Side::Right, 0.0, 1.0), b: end("second", Side::Left, 0.0, 1.0) });
     }
 
     #[test]
