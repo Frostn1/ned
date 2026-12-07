@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ned: link any monitor edge to any other</title>
+<meta name="description" content="ned is a small Windows app that links any monitor edge to any other edge. The cursor that leaves one comes out of the other, at the same point along it.">
+<style>
+  @font-face { font-family: "Inter Tight"; font-weight: 500; font-display: swap; src: url("/fonts/inter-tight-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Inter Tight"; font-weight: 600; font-display: swap; src: url("/fonts/inter-tight-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Inter Tight"; font-weight: 800; font-display: swap; src: url("/fonts/inter-tight-latin-800-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Inter Tight"; font-weight: 900; font-display: swap; src: url("/fonts/inter-tight-latin-900-normal.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 500; font-display: swap; src: url("/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; font-display: swap; src: url("/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); }
+  :root {
+    --o: #38bdf8;
+    --ink: #0b0d10;
+    --paper: #ffffff;
+    --grey: #5c636b;
+    --line: 3px;
+    --pad: clamp(20px, 4vw, 64px);
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 90px; }
+  body { font-family: "Inter Tight", system-ui, sans-serif; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  img { display: block; max-width: 100%; height: auto; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 0 var(--pad); }
+
+  .top { position: sticky; top: 0; z-index: 50; background: var(--o); border-bottom: var(--line) solid var(--ink); transition: background .3s, color .3s; }
+  .top.dark { background: var(--ink); color: var(--paper); }
+  .bar { display: flex; justify-content: space-between; align-items: center; height: 72px; }
+  .logo { font-weight: 900; font-size: 30px; letter-spacing: -0.05em; text-decoration: none; }
+  .bar nav { display: flex; gap: clamp(16px, 2.4vw, 32px); font-weight: 600; font-size: 16px; }
+  .bar nav a { text-decoration: none; }
+  .bar nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+  .hero { background: var(--o); overflow: hidden; }
+  .hero-body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; padding-top: clamp(48px, 7vw, 110px); padding-bottom: clamp(56px, 7vw, 110px); }
+  h1 { font-weight: 900; font-size: clamp(110px, 19vw, 280px); line-height: 0.8; letter-spacing: -0.065em; margin-left: -0.05em; }
+  .lede { font-size: clamp(21px, 2vw, 30px); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; max-width: 24ch; margin-top: clamp(24px, 3vw, 40px); }
+  .cta { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-top: 36px; }
+  .dl { display: inline-flex; align-items: center; gap: 14px; background: var(--ink); color: var(--paper); text-decoration: none; font: 700 18px var(--mono); padding: 20px 26px; box-shadow: 8px 8px 0 var(--paper); transition: transform .12s, box-shadow .12s; }
+  .dl:hover { transform: translate(-2px, -2px); box-shadow: 10px 10px 0 var(--paper); }
+  .dl:active { transform: translate(4px, 4px); box-shadow: 4px 4px 0 var(--paper); }
+  .dl::before { content: "\2193"; color: var(--o); }
+  .gh { font-weight: 800; font-size: 19px; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+  .note { font: 500 15px var(--mono); margin-top: 22px; }
+  .portal { width: 100%; }
+  .portal .tube { fill: none; stroke: var(--ink); stroke-width: 44; }
+  .portal .bore { fill: none; stroke: var(--paper); stroke-width: 26; }
+  .portal .ball { fill: var(--paper); stroke: var(--ink); stroke-width: 4; }
+
+  section { padding: clamp(64px, 8vw, 120px) 0; border-bottom: var(--line) solid var(--ink); }
+  .sec-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(16px, 4vw, 64px); align-items: end; }
+  h2 { font-weight: 900; font-size: clamp(44px, 6.4vw, 96px); line-height: 0.92; letter-spacing: -0.045em; }
+  .sec-head p { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.45; font-weight: 500; max-width: 46ch; }
+
+  .window { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 80px); align-items: center; margin-top: clamp(40px, 5vw, 72px); }
+  .shot { border: var(--line) solid var(--ink); box-shadow: 12px 12px 0 var(--o); }
+  .shot figcaption { font: 500 14px var(--mono); padding: 12px 16px; border-top: var(--line) solid var(--ink); background: var(--paper); }
+  .steps { list-style: none; counter-reset: s; border-top: var(--line) solid var(--ink); }
+  .steps li, .how li { counter-increment: s; display: grid; grid-template-columns: 64px 1fr; padding: 22px 0; border-bottom: var(--line) solid var(--ink); }
+  .steps li::before, .how li::before { content: counter(s, decimal-leading-zero); font: 700 16px var(--mono); padding-top: 6px; }
+  .steps h3, .how h3 { font-weight: 800; font-size: clamp(21px, 1.8vw, 26px); letter-spacing: -0.02em; }
+  .steps p, .how p { font-size: 17px; line-height: 1.45; font-weight: 500; margin-top: 4px; color: #23272c; }
+  code { font: 500 0.92em var(--mono); background: #eef6fb; padding: 1px 5px; overflow-wrap: anywhere; }
+
+  .dark-sec { background: var(--ink); color: var(--paper); }
+  .dark-sec .sec-head p { color: #c4ccd4; }
+  .how { list-style: none; counter-reset: s; border-top: var(--line) solid #2a3038; }
+  .how li { border-bottom-color: #2a3038; }
+  .how li::before { color: var(--o); }
+  .how p { color: #c4ccd4; }
+  .dark-sec code { background: #1b2530; color: var(--paper); }
+  .how-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 80px); align-items: start; margin-top: clamp(40px, 5vw, 72px); }
+  .how-grid img { background: var(--paper); border: var(--line) solid var(--paper); }
+
+  .download { background: var(--o); }
+  .download .dl { font-size: clamp(18px, 1.6vw, 22px); padding: 24px 30px; }
+  .dl-row { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin-top: clamp(32px, 4vw, 56px); }
+  .dl-row p { font-weight: 600; font-size: 18px; max-width: 40ch; line-height: 1.4; }
+
+  .limits { list-style: none; margin-top: clamp(32px, 4vw, 56px); border-top: var(--line) solid var(--ink); }
+  .limits li { padding: 20px 0; border-bottom: var(--line) solid var(--ink); font-size: clamp(18px, 1.5vw, 22px); font-weight: 600; letter-spacing: -0.01em; }
+
+  footer { background: var(--o); overflow: hidden; }
+  .foot-row { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding-top: 40px; font-weight: 600; font-size: 17px; }
+  .foot-row a { font-weight: 800; }
+  .mark { font-weight: 900; font-size: clamp(160px, 34vw, 520px); line-height: 0.74; letter-spacing: -0.075em; margin: 24px 0 -0.06em -0.05em; }
+
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (max-width: 860px) {
+    .hero-body, .sec-head, .window, .how-grid { grid-template-columns: 1fr; }
+    .bar nav a.opt { display: none; }
+    .steps li, .how li { grid-template-columns: 48px 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="logo" href="#">ned</a>
+    <nav>
+      <a class="opt" href="#how">How it works</a>
+      <a class="opt" href="#limits">Limits</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/Frostn1/ned">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap hero-body">
+    <div>
+      <h1>ned</h1>
+      <p class="lede">Link any monitor edge to any other. The cursor comes out the other side.</p>
+      <div class="cta">
+        <a class="dl" href="https://github.com/Frostn1/ned/releases/latest">Download for Windows</a>
+        <a class="gh" href="https://github.com/Frostn1/ned">Source on GitHub</a>
+      </div>
+      <p class="note">Signed installer · GPL-3.0 · free</p>
+    </div>
+    <svg class="portal" viewBox="0 0 600 400" role="img" aria-label="Two monitors. A tube leaves the right edge of the right monitor, runs over the top and comes back into the left edge of the left monitor.">
+      <path class="tube" d="M545 240 H575 V40 H25 V240 H55"/>
+      <path class="bore" d="M545 240 H575 V40 H25 V240 H55"/>
+      <rect x="55" y="130" width="235" height="210" rx="10" fill="#0b0d10"/>
+      <rect x="310" y="130" width="235" height="210" rx="10" fill="#0b0d10"/>
+      <rect x="69" y="144" width="207" height="182" rx="4" fill="#1b2530"/>
+      <rect x="324" y="144" width="207" height="182" rx="4" fill="#1b2530"/>
+      <rect x="531" y="144" width="14" height="182" fill="#38bdf8"/>
+      <rect x="55" y="144" width="14" height="182" fill="#38bdf8"/>
+      <circle class="ball" cx="545" cy="240" r="13"/>
+      <circle class="ball" cx="55" cy="240" r="13"/>
+    </svg>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Edges are doors.</h2>
+      <p>Windows only lets the cursor cross where two screens touch. Every other edge is a wall. ned lets you pick any edge and say where it leads: wrap the last screen round to the first, or join two screens that don't touch.</p>
+    </div>
+    <div class="window">
+      <figure class="shot">
+        <img src="/img/window.png" width="1200" height="1200" alt="The ned window: two 2560 by 1440 displays drawn to scale. Display 1 right is linked to Display 2 left in blue, Display 1 top to Display 1 bottom in green, and both links are listed with Delete buttons.">
+        <figcaption>The real ned window, signed build.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li><div><h3>Open ned</h3><p>Your monitors are drawn to scale, in the layout Windows has them.</p></div></li>
+        <li><div><h3>Click an edge, then where it leads</h3><p>The link works both ways. Any edge to any edge, top to side included.</p></div></li>
+        <li><div><h3>Move the mouse</h3><p>Leave 25% of the way down one edge and you come out 25% of the way along the other.</p></div></li>
+        <li><div><h3>Change your mind</h3><p>Delete a link from the list, or switch teleporting off with one toggle.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="dark-sec">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>How it works</h2>
+      <p>A low-level mouse hook watches every move. When one crosses a linked edge, ned puts the cursor on the other edge before Windows applies the move.</p>
+    </div>
+    <div class="how-grid">
+      <img src="/img/how-it-works.png" width="2000" height="2280" loading="lazy" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 25% down Display 1's right edge and lands 25% down Display 2's left edge, 4 px in. ned uses a WH_MOUSE_LL hook on its own thread, per-monitor DPI v2 physical pixels, SetCursorPos on a linked crossing, and swallows the original move.">
+      <ol class="how">
+        <li><div><h3>WH_MOUSE_LL hook</h3><p>Runs on its own thread with its own message loop, and never blocks, so Windows never drops it.</p></div></li>
+        <li><div><h3>Proportional mapping</h3><p>Same fraction along both edges, even when they differ in length or one is horizontal and the other vertical.</p></div></li>
+        <li><div><h3>No bounce</h3><p>ned calls <code>SetCursorPos</code> and swallows the original move. The cursor lands 4 px inside the target edge, so arriving never counts as leaving.</p></div></li>
+        <li><div><h3>DPI aware</h3><p>The hook and the monitor list both use per-monitor DPI v2: physical pixels on mixed-scale desks.</p></div></li>
+        <li><div><h3>Tested on a real desk</h3><p>A test sends a real mouse move with <code>SendInput</code> into a linked edge and checks where <code>GetCursorPos</code> lands.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="download">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Download</h2>
+      <p>One installer for 64-bit Windows. The installer and <code>ned.exe</code> are signed with Azure Artifact Signing.</p>
+    </div>
+    <div class="dl-row">
+      <a class="dl" href="https://github.com/Frostn1/ned/releases/latest">Latest release on GitHub</a>
+      <p>Links are saved in <code>%APPDATA%\com.ned.app\links.json</code>. Uninstall from Settings, Apps.</p>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Limits</h2>
+      <p>What ned does not do today.</p>
+    </div>
+    <ul class="limits">
+      <li>Windows only.</li>
+      <li>Teleporting runs while the ned window is open. Closing the window quits ned.</li>
+      <li>An edge belongs to one link at a time. A new link on that edge replaces the old one.</li>
+      <li>Links are stored by Windows display name. If Windows renumbers your displays, link them again.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-row">
+      <span>ned is free software under <a href="https://github.com/Frostn1/ned/blob/main/LICENSE">GPL-3.0</a>.</span>
+      <a href="https://github.com/Frostn1/ned">github.com/Frostn1/ned</a>
+    </div>
+    <div class="mark" aria-hidden="true">ned</div>
+  </div>
+</footer>
+<script src="/site.js"></script>
+</body>
+</html>
