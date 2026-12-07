@@ -307,44 +307,45 @@ function App() {
 
   const hint =
     drag?.kind === "connect"
-      ? "Release on another edge to make a portal."
+      ? "Release on another edge to link."
       : selected !== null
-        ? "Drag the round ends to resize a side, drag the bar to slide it. Delete removes the portal."
-        : "Drag from one monitor edge to another to make a portal. Drag a monitor to move it in this view.";
+        ? "Drag the ends to resize, the bar to slide."
+        : "Drag an edge onto another edge to link.";
 
   const sel = selected !== null && selected < config.links.length ? selected : null;
   const W = (px: number) => px * unit;
 
   return (
-    <div className="h-full flex flex-col text-zinc-200 select-none font-sans">
-      <header className="flex items-center justify-between px-5 h-14 border-b border-zinc-800">
-        <span className="text-[22px] font-black tracking-tight text-white">ned</span>
-        <div className="flex items-center gap-5 text-sm">
+    <div className="app-shell">
+      <header className="app-header">
+        <span className="wordmark">ned</span>
+        <div className="header-actions">
           {moved && (
-            <span className="text-zinc-400">
+            <span className="view-note">
               Moved in this view only. Windows' display arrangement is unchanged.{" "}
-              <button className="text-sky-400 hover:underline" onClick={resetLayout}>
+              <button className="text-button" onClick={resetLayout}>
                 Reset view
               </button>
             </span>
           )}
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="toggle-label">
             <input
               type="checkbox"
-              className="accent-sky-400 w-4 h-4"
+              className="toggle-input"
               checked={config.enabled}
               onChange={(e) => save({ ...config, enabled: e.target.checked })}
             />
-            Teleport {config.enabled ? "on" : "off"}
+            <span className="toggle-track" aria-hidden="true"><span /></span>
+            <span>Teleport {config.enabled ? "on" : "off"}</span>
           </label>
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 relative">
+      <div className="canvas">
         {monitors.length > 0 && (
           <svg
             ref={svg}
-            className="absolute inset-0 w-full h-full touch-none"
+            className="canvas-svg"
             viewBox={viewBox}
             preserveAspectRatio="xMidYMid meet"
             onPointerDown={onPointerDown}
@@ -353,23 +354,30 @@ function App() {
             onPointerLeave={() => !drag && setHover(null)}
             style={{ cursor: drag?.kind === "monitor" ? "grabbing" : hover ? "crosshair" : "default" }}
           >
+            <defs>
+              <linearGradient id="monitor-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#17181b" />
+                <stop offset="1" stopColor="#121315" />
+              </linearGradient>
+            </defs>
             {monitors.map((m) => {
               const r = boxes.get(m.name)!;
               return (
                 <g key={m.name}>
-                  <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(6)} fill="#161b22" stroke="#262e38" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-                  <text x={r.x + r.w / 2} y={r.y + r.h / 2} textAnchor="middle" fill="#e4e7eb" fontSize={W(17)} fontWeight={800}>
+                  <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="url(#monitor-fill)" stroke="rgba(255,255,255,0.08)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                  <line x1={r.x + W(10)} y1={r.y + W(1)} x2={r.x + r.w - W(10)} y2={r.y + W(1)} stroke="rgba(255,255,255,0.06)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                  <text className="monitor-name" x={r.x + r.w / 2} y={r.y + r.h / 2} textAnchor="middle" fill="#ededef" fontSize={W(14)} fontWeight={600}>
                     {displayName(m.name)}
                   </text>
-                  <text x={r.x + r.w / 2} y={r.y + r.h / 2 + W(22)} textAnchor="middle" fill="#6b7480" fontSize={W(13)}>
+                  <text className="monitor-resolution" x={r.x + r.w / 2} y={r.y + r.h / 2 + W(19)} textAnchor="middle" fill="#8a8f98" fontSize={W(11)}>
                     {m.width} × {m.height}
                   </text>
                   {SIDES.map((side) => {
                     const [p0, p1] = line({ monitor: m.name, side })!;
                     const lit = hover && onEdge(hover, { monitor: m.name, side });
                     return (
-                      <line key={side} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={lit ? BRAND : "#3a4450"}
-                        strokeOpacity={lit ? 0.55 : 1} strokeWidth={lit ? 8 : 4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                      <line key={side} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={lit ? "#8a8f98" : "#3a3d44"}
+                        strokeWidth={lit ? 3 : 1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                     );
                   })}
                 </g>
@@ -383,9 +391,9 @@ function App() {
                 <g key={i} className={fresh === i ? "portal-in" : undefined}>
                   <path d={s.centreLine} fill="none" stroke="transparent" strokeWidth={18} vectorEffect="non-scaling-stroke"
                     data-link={i} style={{ cursor: "pointer" }} />
-                  <path d={s.centreLine} fill="none" stroke={BRAND} strokeOpacity={on ? 1 : 0.75} strokeWidth={on ? 4 : 3}
+                  <path d={s.centreLine} fill="none" stroke={BRAND} strokeOpacity={on ? 1 : 0.82} strokeWidth={2}
                     strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                  <path d={s.centreLine} fill="none" stroke="#0b0d10" strokeOpacity={0.45} strokeWidth={on ? 4 : 3}
+                  <path d={s.centreLine} fill="none" stroke="#ededef" strokeOpacity={0.2} strokeWidth={2}
                     className="flow" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                   {(["a", "b"] as const).map((end) => {
                     const [p0, p1] = end === "a" ? [s.a0, s.a1] : [s.b0, s.b1];
@@ -393,14 +401,14 @@ function App() {
                       <g key={end}>
                         <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="transparent" strokeWidth={22} vectorEffect="non-scaling-stroke"
                           data-link={i} data-end={end} data-bar="1" style={{ cursor: "grab" }} />
-                        <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={BRAND} strokeWidth={8} strokeLinecap="round"
+                        <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={BRAND} strokeWidth={2} strokeLinecap="round"
                           vectorEffect="non-scaling-stroke" pointerEvents="none" />
                         {(["start", "end"] as const).map((which) => {
                           const p = which === "start" ? p0 : p1;
                           return (
-                            <circle key={which} cx={p.x} cy={p.y} r={W(on ? 8 : 6)} fill={on ? "#fff" : "#0b0d10"} stroke={BRAND}
-                              strokeWidth={2.5} vectorEffect="non-scaling-stroke" data-link={i} data-end={end} data-handle={which}
-                              style={{ cursor: "ew-resize", transition: "r .15s" }} />
+                            <circle key={which} cx={p.x} cy={p.y} r={W(7)} fill="#fff" stroke={BRAND}
+                              strokeWidth={2} vectorEffect="non-scaling-stroke" data-link={i} data-end={end} data-handle={which}
+                              style={{ cursor: "ew-resize", transition: "r 150ms ease-out" }} />
                           );
                         })}
                       </g>
@@ -420,35 +428,38 @@ function App() {
                 return (
                   <g pointerEvents="none">
                     <path d={`M${from.x} ${from.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${target.x} ${target.y}`} fill="none"
-                      stroke={BRAND} strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                      stroke={BRAND} strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                     <path d={`M${from.x} ${from.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${target.x} ${target.y}`} fill="none"
-                      stroke="#0b0d10" strokeOpacity={0.45} strokeWidth={3} className="flow" vectorEffect="non-scaling-stroke" />
-                    <circle cx={from.x} cy={from.y} r={W(6)} fill={BRAND} />
-                    <circle cx={target.x} cy={target.y} r={W(hover ? 8 : 5)} fill={hover ? BRAND : "#0b0d10"} stroke={BRAND}
+                      stroke="#ededef" strokeOpacity={0.2} strokeWidth={2} className="flow" vectorEffect="non-scaling-stroke" />
+                    <circle cx={from.x} cy={from.y} r={W(7)} fill="#fff" stroke={BRAND} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                    <circle cx={target.x} cy={target.y} r={W(7)} fill="#fff" stroke={BRAND}
                       strokeWidth={2} vectorEffect="non-scaling-stroke" />
                   </g>
                 );
               })()}
           </svg>
         )}
-      </div>
-
-      <footer className="border-t border-zinc-800 px-5 py-3 flex items-center gap-4 min-h-14">
-        <p className="text-sm text-zinc-400 flex-1">{hint}</p>
-        <ul className="flex gap-2 flex-wrap justify-end">
+        <footer className="command-bar">
+        <p className="command-hint">{hint}</p>
+        <ul className="portal-list">
           {config.links.map((l, i) => (
             <li key={i}
-              className={`flex items-center gap-2 text-[13px] rounded-md pl-3 pr-1 py-1 cursor-pointer border ${sel === i ? "border-sky-400 bg-sky-400/10 text-white" : "border-zinc-800 bg-zinc-900"}`}
+              className={`portal-chip ${sel === i ? "selected" : ""}`}
               onClick={() => setSelected(i)}>
               {describe(l.a)} ↔ {describe(l.b)}
-              <button className="text-zinc-500 hover:text-white px-2" aria-label="Delete portal"
+              <button className="chip-delete" aria-label="Delete portal"
                 onClick={(e) => { e.stopPropagation(); remove(i); }}>
                 ×
               </button>
             </li>
           ))}
         </ul>
-      </footer>
+        <div className="key-hints" aria-label="Keyboard and mouse shortcuts">
+          <span><kbd>Del</kbd> Remove</span>
+          <span><kbd>Esc</kbd> Cancel</span>
+        </div>
+        </footer>
+      </div>
     </div>
   );
 }

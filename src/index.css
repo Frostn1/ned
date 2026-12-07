@@ -1,6 +1,38 @@
 @import "tailwindcss";
 
-html, body, #root { height: 100%; background: #0b0d10; }
+html, body, #root { height: 100%; background: #0a0a0b; }
+body { margin: 0; overflow: hidden; }
+button, input { font: inherit; }
+.app-shell { height: 100%; display: flex; flex-direction: column; color: #ededef; background: #0a0a0b; user-select: none; font: 13px/1.4 Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.app-header { height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.wordmark { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.header-actions, .toggle-label { display: flex; align-items: center; }
+.header-actions { gap: 18px; }
+.view-note { color: #8a8f98; font-size: 12px; }
+.text-button { padding: 0; color: #ededef; background: none; border: 0; cursor: pointer; transition: color 150ms ease-out; }
+.text-button:hover { color: #fff; }
+.toggle-label { gap: 8px; cursor: pointer; color: #8a8f98; font-size: 12px; }
+.toggle-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.toggle-track { width: 28px; height: 16px; padding: 2px; border: 1px solid rgba(255,255,255,.08); border-radius: 999px; background: #1c1d21; transition: background 150ms ease-out, border-color 150ms ease-out; }
+.toggle-track span { display: block; width: 10px; height: 10px; border-radius: 50%; background: #8a8f98; transition: transform 150ms ease-out, background 150ms ease-out; }
+.toggle-input:checked + .toggle-track { background: #38bdf8; border-color: #38bdf8; }
+.toggle-input:checked + .toggle-track span { background: #fff; transform: translateX(12px); }
+.toggle-input:focus-visible + .toggle-track { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.canvas { position: relative; flex: 1; min-height: 0; background-color: #0a0a0b; background-image: radial-gradient(circle, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 24px 24px; }
+.canvas-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.monitor-name { font-family: Inter, system-ui, sans-serif; letter-spacing: -.01em; }
+.monitor-resolution { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.command-bar { position: absolute; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); min-height: 42px; display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: #141518; }
+.command-hint { max-width: 310px; margin: 0; color: #8a8f98; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portal-list { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.portal-chip { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; background: #1c1d21; color: #8a8f98; font-size: 12px; cursor: pointer; transition: border-color 150ms ease-out, color 150ms ease-out; white-space: nowrap; }
+.portal-chip:hover { color: #ededef; }
+.portal-chip.selected { border-color: #38bdf8; color: #ededef; }
+.chip-delete { padding: 0 5px; border: 0; background: none; color: #5c616b; cursor: pointer; transition: color 150ms ease-out; }
+.chip-delete:hover { color: #ededef; }
+.key-hints { display: flex; align-items: center; gap: 9px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.08); color: #5c616b; font-size: 11px; white-space: nowrap; }
+.key-hints span { display: flex; align-items: center; gap: 4px; }
+kbd { padding: 2px 5px; border: 1px solid rgba(255,255,255,.08); border-radius: 4px; background: #1c1d21; color: #8a8f98; font: 11px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 @keyframes flow { to { stroke-dashoffset: -28; } }
 .flow { stroke-dasharray: 6 8; animation: flow 0.9s linear infinite; }
@@ -8,4 +40,5 @@ html, body, #root { height: 100%; background: #0b0d10; }
 @keyframes portal-in { from { opacity: 0; } to { opacity: 1; } }
 .portal-in { animation: portal-in 0.35s ease-out; }
 
-@media (prefers-reduced-motion: reduce) { .flow, .portal-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } .flow, .portal-in { animation: none; } }
+@media (max-width: 900px) { .command-hint { display: none; } .key-hints span:first-child { display: none; } }
