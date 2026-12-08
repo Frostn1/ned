@@ -115,11 +115,11 @@ text.sky{fill:var(--sky);stroke:none}text.amber{fill:var(--amber);stroke:none}te
 
 /* examples: a full-bleed strip of live canvases */
 .exg{display:grid;grid-template-columns:repeat(4,1fr);width:min(100% - 2*var(--pad),1280px - 2*var(--pad));margin:52px auto 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.exg figure{padding:28px max(24px,2vw) 34px;border-left:1px solid var(--line)}
+.exg figure{display:grid;grid-row:span 2;grid-template-rows:subgrid;align-items:center;padding:28px max(24px,2vw) 34px;border-left:1px solid var(--line)}
 .exg figure:first-child{border-left:0;padding-left:0}
 .exg figure:last-child{padding-right:0}
 .mini{display:block;width:100%;height:auto;overflow:visible}
-.exg figcaption{font-size:15px;color:var(--t3);margin-top:18px;max-width:34ch;text-wrap:pretty}
+.exg figcaption{align-self:start;font-size:15px;color:var(--t3);margin-top:18px;max-width:34ch;text-wrap:pretty}
 .exg figcaption b{color:var(--ink);font-weight:500}
 .sm{stroke:rgba(255,255,255,.16);stroke-width:1.2}
 .sh{stroke-width:8;stroke-opacity:.16}
