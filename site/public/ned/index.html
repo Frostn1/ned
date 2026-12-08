@@ -10,19 +10,19 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="ned: link any monitor edge to any other edge">
 <meta property="og:description" content="Push your mouse out of one screen edge and it comes in through another. Windows and macOS, free under GPL-3.0.">
-<meta property="og:image" content="https://ned-site.aui-svi.workers.dev/og.png">
+<meta property="og:image" content="https://creste.dev/ned/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="ned: link any monitor edge to any other edge. Three monitors joined by portals.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/geist-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/geist-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css">
-<script src="/site.js" defer></script>
+<link rel="icon" href="/ned/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/ned/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/ned/apple-touch-icon.png">
+<link rel="preload" href="/ned/fonts/geist-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ned/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ned/fonts/geist-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ned/site.css">
+<script src="/ned/site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -148,25 +148,19 @@
   <div class="wrap">
     <div class="app-head">
       <h2 id="app-h">The app</h2>
-      <div class="seg" role="tablist" aria-label="Window content">
-        <span class="bar" aria-hidden="true"></span>
-        <button type="button" role="tab" id="t-canvas" aria-controls="p-canvas" aria-selected="true">Canvas</button>
-        <button type="button" role="tab" id="t-tray" aria-controls="p-tray" aria-selected="false" tabindex="-1">Tray</button>
-        <button type="button" role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false" tabindex="-1">Settings</button>
-      </div>
     </div>
     <div class="win">
       <div class="panel" id="p-canvas" role="tabpanel" aria-labelledby="t-canvas">
-        <img src="/img/tab-canvas.png" width="1100" height="720" loading="lazy" alt="The ned window on Windows: two 2560 by 1440 monitors drawn to scale. One portal wraps the right edge of one monitor round to the left edge of the other, another joins the two top edges, and both are listed in the bar at the bottom.">
+        <img src="/ned/img/tab-canvas.png" width="1116" height="729" loading="lazy" alt="The ned window on Windows: two 2560 by 1440 monitors drawn to scale with four portals between their edges, each in its own colour, listed in the bar at the bottom.">
       </div>
       <div class="panel" id="p-tray" role="tabpanel" aria-labelledby="t-tray" hidden>
-        <img src="/img/tab-tray.png" width="1100" height="720" loading="lazy" alt="The ned tray menu: Open ned, Pause, Start at login and Quit.">
+        <img src="/ned/img/tab-tray.png" width="1100" height="720" loading="lazy" alt="The ned tray menu: Open ned, Pause, Start at login and Quit.">
       </div>
       <div class="panel" id="p-settings" role="tabpanel" aria-labelledby="t-settings" hidden>
-        <img src="/img/tab-settings.png" width="1100" height="720" loading="lazy" alt="ned's settings: Start at login, and on macOS the Accessibility and Screen Recording permissions.">
+        <img src="/ned/img/tab-settings.png" width="1100" height="720" loading="lazy" alt="ned's settings: Start at login, and on macOS the Accessibility and Screen Recording permissions.">
       </div>
     </div>
-    <p class="cap" data-for="p-canvas"><b>Your monitors, drawn to scale.</b> Drag from one edge onto another to make a portal. Here one wraps the right edge round to the left, another joins the two top edges. The real window on Windows.</p>
+    <p class="cap" data-for="p-canvas"><b>Your monitors, drawn to scale.</b> Drag from one edge onto another to make a portal. Each portal gets its own colour, and the screens show what is on them. The real window on Windows.</p>
     <p class="cap" data-for="p-tray" hidden><b>Closing the window keeps ned running.</b> The tray icon on Windows, or the menu bar icon on macOS, has Open ned, Pause, Start at login and Quit.</p>
     <p class="cap" data-for="p-settings" hidden><b>Start at login is one switch in the header.</b> On macOS, ned asks for Accessibility access on first run, and for Screen Recording only if you choose to show screen content.</p>
   </div>

@@ -1,8 +1,8 @@
-@font-face{font-family:Geist;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/geist-sans-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:Geist;font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/geist-sans-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:Geist;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/geist-sans-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:"Geist Mono";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/geist-mono-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Geist Mono";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/geist-mono-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Geist;font-style:normal;font-weight:400;font-display:swap;src:url(/ned/fonts/geist-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Geist;font-style:normal;font-weight:500;font-display:swap;src:url(/ned/fonts/geist-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Geist;font-style:normal;font-weight:600;font-display:swap;src:url(/ned/fonts/geist-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:400;font-display:swap;src:url(/ned/fonts/geist-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:500;font-display:swap;src:url(/ned/fonts/geist-mono-latin-500-normal.woff2) format("woff2")}
 
 :root{
   --bg:#0b0b0c;--raise:#121315;--ink:#ededef;--t2:#a4a7ae;--t3:#80848d;--t4:#55585f;
@@ -114,9 +114,10 @@ text.sky{fill:var(--sky);stroke:none}text.amber{fill:var(--amber);stroke:none}te
 .plat dd{color:var(--t3);font:400 13px/1.6 var(--mono);font-variant-ligatures:none}
 
 /* examples: a full-bleed strip of live canvases */
-.exg{display:grid;grid-template-columns:repeat(4,1fr);margin-top:52px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.exg{display:grid;grid-template-columns:repeat(4,1fr);width:min(100% - 2*var(--pad),1280px - 2*var(--pad));margin:52px auto 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .exg figure{padding:28px max(24px,2vw) 34px;border-left:1px solid var(--line)}
-.exg figure:first-child{border-left:0}
+.exg figure:first-child{border-left:0;padding-left:0}
+.exg figure:last-child{padding-right:0}
 .mini{display:block;width:100%;height:auto;overflow:visible}
 .exg figcaption{font-size:15px;color:var(--t3);margin-top:18px;max-width:34ch;text-wrap:pretty}
 .exg figcaption b{color:var(--ink);font-weight:500}
@@ -205,7 +206,8 @@ footer a:hover{color:var(--ink)}
   .hero-text{gap:48px}
   .ev-grid,.row,.inst-grid,.faq-grid{gap:56px}
   .exg{grid-template-columns:repeat(2,1fr)}
-  .exg figure:nth-child(3){border-left:0}
+  .exg figure:nth-child(3){border-left:0;padding-left:0}
+  .exg figure:nth-child(2){padding-right:0}
   .exg figure:nth-child(n+3){border-top:1px solid var(--line)}
 }
 @media (max-width:900px){
@@ -229,6 +231,9 @@ footer a:hover{color:var(--ink)}
   .sub{font-size:16.5px}
   .scene{padding:0 4px}
   .exg figure{padding:20px 14px 24px}
+  .exg figure:nth-child(odd){padding-left:0}
+  .exg figure:nth-child(even){padding-right:0}
+  .scene-cap{padding:0 16px}
   .exg figcaption{font-size:13.5px;margin-top:12px}
   .c{flex-direction:column;gap:6px;align-items:flex-start}
   .c:hover{padding-left:0}
