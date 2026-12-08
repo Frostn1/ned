@@ -1,6 +1,6 @@
 [package]
 name = "ned"
-version = "0.2.0"
+version = "0.3.0"
 description = "Non-Euclidean Displays: link any monitor edge to any other"
 authors = ["Frostn1"]
 license = "GPL-3.0"

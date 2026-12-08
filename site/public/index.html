@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ned: link any monitor edge to any other</title>
-<meta name="description" content="ned is a small Windows app that links any monitor edge to any other edge. The cursor that leaves one comes out of the other, at the same point along it.">
+<meta name="description" content="ned is a small Windows and macOS app that links any monitor edge to any other edge. The cursor that leaves one comes out of the other, at the same point along it.">
 <style>
   @font-face { font-family: "Inter Tight"; font-weight: 500; font-display: swap; src: url("/fonts/inter-tight-latin-500-normal.woff2") format("woff2"); }
   @font-face { font-family: "Inter Tight"; font-weight: 600; font-display: swap; src: url("/fonts/inter-tight-latin-600-normal.woff2") format("woff2"); }
@@ -173,10 +173,10 @@
       <h1>ned</h1>
       <p class="lede">Link any monitor edge to any other. The cursor comes out the other side.</p>
       <div class="cta">
-        <a class="dl" href="https://github.com/Frostn1/ned/releases/latest">Download for Windows</a>
+        <a class="dl" href="https://github.com/Frostn1/ned/releases/latest">Download for Windows and macOS</a>
         <a class="gh" href="https://github.com/Frostn1/ned">Source on GitHub</a>
       </div>
-      <p class="note">Signed installer · GPL-3.0 · free</p>
+      <p class="note">Windows · macOS · GPL-3.0 · free</p>
     </div>
     <svg class="portal" viewBox="0 0 600 400" role="img" aria-label="Two monitors. A tube leaves the right edge of the right monitor, runs over the top and comes back into the left edge of the left monitor.">
       <path class="tube" d="M545 240 C625 240 610 40 300 40 C-10 40 -25 240 55 240"/>
@@ -197,7 +197,7 @@
   <div class="wrap">
     <div class="sec-head">
       <h2>Edges are doors.</h2>
-      <p>Windows only lets the cursor cross where two screens touch. Every other edge is a wall. ned lets you pick any edge and say where it leads: wrap the last screen round to the first, or join two screens that don't touch.</p>
+      <p>Windows and macOS only let the cursor cross where two screens touch. Every other edge is a wall. ned lets you pick any edge and say where it leads: wrap the last screen round to the first, or join two screens that don't touch.</p>
     </div>
     <div class="window">
       <figure class="shot">
@@ -205,7 +205,7 @@
         <figcaption>The real ned window.</figcaption>
       </figure>
       <ol class="steps">
-        <li><div><h3>Open ned</h3><p>Your monitors are drawn to scale, in the layout Windows has them.</p></div></li>
+        <li><div><h3>Open ned</h3><p>Your monitors are drawn to scale, in the layout your system has them.</p></div></li>
         <li><div><h3>Drag an edge onto another edge</h3><p>That makes a portal. It works both ways. Any edge to any edge, top to side included.</p></div></li>
         <li><div><h3>Move the mouse</h3><p>Leave 25% of the way down one edge and you come out 25% of the way along the other.</p></div></li>
         <li><div><h3>Shape it</h3><p>Drag a portal&#39;s ends to cover only part of an edge, drag its bar to slide it, press Delete to remove it. One toggle switches teleporting off.</p></div></li>
@@ -218,15 +218,16 @@
   <div class="wrap">
     <div class="sec-head">
       <h2>How it works</h2>
-      <p>A low-level mouse hook watches every move. When one crosses a linked edge, ned puts the cursor on the other edge before Windows applies the move.</p>
+      <p>A low-level mouse hook watches every move. When one crosses a linked edge, ned puts the cursor on the other edge before the system applies the move.</p>
     </div>
     <div class="how-grid">
-      <img src="/img/how-it-works.png" width="2000" height="2280" loading="lazy" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 50% down Display 1's right edge and lands 50% down Display 2's left edge, 4 px in. ned uses a WH_MOUSE_LL hook on its own thread, per-monitor DPI v2 physical pixels, SetCursorPos on a linked crossing, and swallows the original move.">
+      <img src="/img/how-it-works.png" width="2000" height="2280" loading="lazy" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 50% down Display 1's right edge and lands 50% down Display 2's left edge, 4 px in. On Windows ned uses a WH_MOUSE_LL hook and SetCursorPos, on macOS a CGEventTap and CGWarpMouseCursorPosition, and swallows the original move.">
       <ol class="how">
-        <li><div><h3>WH_MOUSE_LL hook</h3><p>Runs on its own thread with its own message loop, and never blocks, so Windows never drops it.</p></div></li>
+        <li><div><h3>WH_MOUSE_LL hook on Windows</h3><p>Runs on its own thread with its own message loop, and never blocks, so Windows never drops it.</p></div></li>
+        <li><div><h3>CGEventTap on macOS</h3><p>Watches mouse moves and drags and warps the cursor with <code>CGWarpMouseCursorPosition</code>. ned asks for Accessibility access on first run.</p></div></li>
         <li><div><h3>Proportional mapping</h3><p>Same fraction along both edges, even when they differ in length or one is horizontal and the other vertical.</p></div></li>
         <li><div><h3>No bounce</h3><p>ned calls <code>SetCursorPos</code> and swallows the original move. The cursor lands 4 px inside the target edge, so arriving never counts as leaving.</p></div></li>
-        <li><div><h3>DPI aware</h3><p>The hook and the monitor list both use per-monitor DPI v2: physical pixels on mixed-scale desks.</p></div></li>
+        <li><div><h3>DPI aware</h3><p>Windows uses per-monitor DPI v2 physical pixels, macOS one global point space, so mixed-scale desks line up.</p></div></li>
         <li><div><h3>Tested on a real desk</h3><p>A test sends a real mouse move with <code>SendInput</code> into a linked edge and checks where <code>GetCursorPos</code> lands.</p></div></li>
       </ol>
     </div>
@@ -237,11 +238,11 @@
   <div class="wrap">
     <div class="sec-head">
       <h2>Download</h2>
-      <p>One installer for 64-bit Windows. The installer and <code>ned.exe</code> are signed with Azure Artifact Signing.</p>
+      <p>A signed installer for 64-bit Windows, and a universal <code>.dmg</code> for Apple silicon and Intel Macs. The Mac build is not signed yet: the first time, right-click ned in Applications and choose Open.</p>
     </div>
     <div class="dl-row">
       <a class="dl" href="https://github.com/Frostn1/ned/releases/latest">Latest release on GitHub</a>
-      <p>Links are saved in <code>%APPDATA%\com.ned.app\links.json</code>. Uninstall from Settings, Apps.</p>
+      <p>Close the window and ned keeps running in the tray or menu bar. Links are saved in <code>%APPDATA%\com.ned.app\links.json</code> or <code>~/Library/Application Support/com.ned.app/links.json</code>.</p>
     </div>
   </div>
 </section>
@@ -253,10 +254,10 @@
       <p>What ned does not do today.</p>
     </div>
     <ul class="limits">
-      <li>Windows only.</li>
-      <li>Teleporting runs while the ned window is open. Closing the window quits ned.</li>
-      <li>Portals on the same edge can&#39;t overlap. A new portal over an old one replaces it.</li>
-      <li>Links are stored by Windows display name. If Windows renumbers your displays, link them again.</li>
+      <li>The macOS build is not signed or notarized, so macOS asks you to confirm the first launch.</li>
+      <li>On macOS the build, tests and a start-up check run in CI; the teleport itself has been tested on Windows hardware only.</li>
+      <li>Portals on the same edge can&#39;t overlap. A drop on a part that&#39;s already taken is refused.</li>
+      <li>Moving monitors in the ned window only tidies the view. It doesn&#39;t change your display arrangement.</li>
     </ul>
   </div>
 </section>
