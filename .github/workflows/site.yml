@@ -1,0 +1,26 @@
+name: site
+
+on:
+  push:
+    branches: [dev, main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  pull_request:
+    branches: [dev, main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: node qa.mjs
