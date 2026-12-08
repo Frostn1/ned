@@ -201,6 +201,11 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    // Dev, worker and QA copies set NED_INSTANCE so they keep their own links.json and never touch the installed app's.
+    if let Ok(instance) = std::env::var("NED_INSTANCE") {
+        context.config_mut().identifier = format!("com.ned.app.{instance}");
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -313,6 +318,6 @@ pub fn run() {
                     .set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }
