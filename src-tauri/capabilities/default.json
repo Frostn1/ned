@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the main window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",
@@ -11,6 +13,9 @@
     "core:window:allow-start-dragging",
     "core:window:allow-is-maximized",
     "core:window:allow-internal-toggle-maximize",
-    "autostart:default"
+    "autostart:default",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:menu:default"
   ]
 }

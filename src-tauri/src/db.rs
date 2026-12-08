@@ -86,6 +86,7 @@ mod tests {
         Link {
             a: edge(a),
             b: edge(b),
+            disabled: false,
         }
     }
 
@@ -140,10 +141,12 @@ mod tests {
                 Link {
                     a: edge("Display 1"),
                     b: edge("stable-2"),
+                    disabled: false,
                 },
                 Link {
                     a: edge("unknown"),
                     b: edge("stable-1"),
+                    disabled: false,
                 },
             ],
         };

@@ -24,10 +24,10 @@ use core_graphics::{
 };
 use tauri::{AppHandle, Emitter};
 
-use super::{ENABLED, STATE};
+use super::{tuning, ENABLED, STATE};
 use crate::{
     border::Border,
-    edges::{teleport, Point},
+    edges::{route, Point},
     monitor::Monitor,
 };
 
@@ -228,17 +228,22 @@ pub(crate) fn start(app: AppHandle) {
                 };
                 let mut previous = previous.lock().unwrap();
                 let from = previous.replace(to).unwrap_or(to);
-                if ENABLED.load(Ordering::Relaxed) {
-                    if let Ok(state) = STATE.try_read() {
-                        if let Some(point) = teleport(&state.0, &state.1, from, to) {
-                            let target = CGPoint::new(point.x as f64, point.y as f64);
-                            unsafe {
-                                CGWarpMouseCursorPosition(target);
-                                CGAssociateMouseAndMouseCursorPosition(true);
-                            }
-                            *previous = Some(point);
-                            return CallbackResult::Drop;
+                if let Ok(state) = STATE.try_read() {
+                    if let Some(point) = route(
+                        ENABLED.load(Ordering::Relaxed),
+                        &state.0,
+                        &state.1,
+                        tuning(),
+                        from,
+                        to,
+                    ) {
+                        let target = CGPoint::new(point.x as f64, point.y as f64);
+                        unsafe {
+                            CGWarpMouseCursorPosition(target);
+                            CGAssociateMouseAndMouseCursorPosition(true);
                         }
+                        *previous = Some(point);
+                        return CallbackResult::Drop;
                     }
                 }
                 CallbackResult::Keep
