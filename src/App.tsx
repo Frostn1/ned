@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import appIcon from "../src-tauri/icons/32x32.png";
 import "./index.css";
 import { Config, Edge, Link, Monitor, Side } from "./types/monitor";
 
@@ -26,10 +28,9 @@ const lerp = (p: Pt, q: Pt, t: number) => ({ x: p.x + (q.x - p.x) * t, y: p.y + 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const onEdge = (e: { monitor: string; side: Side }, o: { monitor: string; side: Side }) =>
   e.monitor === o.monitor && e.side === o.side;
-const displayName = (name: string) => name.replace(/^\\\\\.\\DISPLAY/, "Display ");
 const pct = (f: number) => Math.round(f * 100);
 const describe = (e: Edge, monitors: Monitor[]) =>
-  `${displayName(monitors.find((m) => m.id === e.monitor)?.name ?? e.monitor)} ${e.side}` +
+  `${monitors.find((m) => m.id === e.monitor)?.model ?? e.monitor} ${e.side}` +
   (e.start > 0 || e.end < 1 ? ` ${pct(e.start)}-${pct(e.end)}%` : "");
 
 /** The monitor box as drawn: its real rectangle moved by the view offset and inset so neighbours' edges don't touch. */
@@ -102,8 +103,11 @@ function App() {
   const [permission, setPermission] = useState<boolean | null>(null);
   const [autostart, setAutostart] = useState(false);
   const [unit, setUnit] = useState(1);
+  const [maximized, setMaximized] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
   const frozenView = useRef<string | null>(null);
+  const isWindows = navigator.userAgent.includes("Windows");
+  const isMac = navigator.userAgent.includes("Macintosh");
 
   function reload() {
     return invoke<{ monitors: Monitor[]; config: Config }>("load").then((s) => {
@@ -122,6 +126,15 @@ function App() {
     const unlisten = Promise.all([listen("monitors-changed", reload), listen("config-changed", reload)]);
     return () => { unlisten.then((stops) => stops.forEach((stop) => stop())); };
   }, []);
+
+  useEffect(() => {
+    if (!isWindows) return;
+    const appWindow = getCurrentWindow();
+    const update = () => appWindow.isMaximized().then(setMaximized);
+    update();
+    const unlisten = appWindow.onResized(update);
+    return () => { unlisten.then((stop) => stop()); };
+  }, [isWindows]);
 
   useEffect(() => {
     if (permission !== false) return;
@@ -484,9 +497,11 @@ function App() {
   const W = (px: number) => px * unit;
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <span className="wordmark">ned</span>
+    <div className={`app-shell ${isWindows ? "windows" : isMac ? "macos" : ""}`}>
+      <header className="app-header" data-tauri-drag-region onDoubleClick={(event) => {
+        if (isWindows && !(event.target as Element).closest("button, label")) getCurrentWindow().toggleMaximize();
+      }}>
+        <div className="brand" data-tauri-drag-region><img src={appIcon} alt="" /><span className="wordmark">ned</span></div>
         <div className="header-actions">
           {moved && (
             <span className="view-note">
@@ -496,18 +511,24 @@ function App() {
               </button>
             </span>
           )}
-          {!screenCaptureAllowed && (
-            <button className="text-button" onClick={() => invoke<boolean>("request_screen_capture").then(setScreenCaptureAllowed)}>
-              Show screen content
-            </button>
-          )}
+          <span className="status-line">{config.links.length === 0 ? "No portals" : `${config.links.length} portal${config.links.length === 1 ? "" : "s"}`} · {monitors.length} display{monitors.length === 1 ? "" : "s"}</span>
           <label className="toggle-label">
             <input type="checkbox" className="toggle-input" checked={autostart}
               onChange={(e) => { const on = e.target.checked; setAutostart(on); invoke("set_autostart", { on }); }} />
             <span className="toggle-track" aria-hidden="true"><span /></span>
             <span>Start at login</span>
           </label>
+          {isMac && !screenCaptureAllowed && (
+            <button className="text-button" onClick={() => invoke<boolean>("request_screen_capture").then(setScreenCaptureAllowed)}>
+              Show screen content
+            </button>
+          )}
         </div>
+        {isWindows && <div className="window-controls">
+          <button aria-label="Minimize" onClick={() => getCurrentWindow().minimize()}><svg viewBox="0 0 10 10"><path d="M1 5.5h8" /></svg></button>
+          <button aria-label={maximized ? "Restore" : "Maximize"} onClick={() => getCurrentWindow().toggleMaximize()}><svg viewBox="0 0 10 10">{maximized ? <><path d="M3 3V1.5h5.5V7H7" /><rect x="1.5" y="3" width="5.5" height="5.5" /></> : <rect x="1.5" y="1.5" width="7" height="7" />}</svg></button>
+          <button className="close" aria-label="Close" onClick={() => getCurrentWindow().close()}><svg viewBox="0 0 10 10"><path d="m1.5 1.5 7 7m0-7-7 7" /></svg></button>
+        </div>}
       </header>
 
       {permission === false && (
@@ -550,8 +571,9 @@ function App() {
                   </g>
                   <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                   <text className="monitor-name" x={r.x + W(2)} y={r.y + r.h + W(22)} fill="#ededef" fontSize={W(12)} fontWeight={500}>
-                    {displayName(m.name)}
-                    <tspan className="monitor-resolution" dx={W(8)} fill="#8a8f98" fontSize={W(11)} fontWeight={400}>{m.width} × {m.height}</tspan>
+                    {m.model}
+                    <tspan className="monitor-resolution" dx={W(8)} fill="#8a8f98" fontSize={W(11)} fontWeight={400}>{m.width} × {m.height} · {Math.round(m.scale * 100)}%</tspan>
+                    {m.primary && <tspan className="main-label" dx={W(8)} fill="#c9cbd0" fontSize={W(11)} fontWeight={500}>Main</tspan>}
                   </text>
                   {SIDES.map((side) => {
                     const edge = { monitor: m.id, side };
@@ -628,17 +650,19 @@ function App() {
           </svg>
         )}
         {(message || hoverBlocked) && <div className="refusal-toast">{message ?? "That edge has no free part left."}</div>}
-        <footer className="command-bar">
+        {config.links.length === 0 && <div className="empty-state"><strong>Link two edges</strong><span>Drag from any screen edge onto another edge. The cursor will cross between them.</span></div>}
+        {config.links.length > 0 && <footer className="command-bar">
         <ul className="portal-list">
           {config.links.map((l, i) => (
             <li key={i}
               className={`portal-chip ${sel === i ? "selected" : ""}`}
+              role="button" tabIndex={0}
               style={{ "--portal": colours[i] } as CSSProperties}
-              onClick={() => setSelected(i)}>
-              {describe(l.a, monitors)} ↔ {describe(l.b, monitors)}
+              onClick={() => setSelected(i)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelected(i); }}>
+              <span className="chip-label" title={`${describe(l.a, monitors)} ↔ ${describe(l.b, monitors)}`}>{describe(l.a, monitors)} ↔ {describe(l.b, monitors)}</span>
               <button className="chip-delete" aria-label="Delete portal"
                 onClick={(e) => { e.stopPropagation(); remove(i); }}>
-                ×
+                <svg viewBox="0 0 10 10"><path d="m2 2 6 6m0-6-6 6" /></svg>
               </button>
             </li>
           ))}
@@ -647,7 +671,7 @@ function App() {
           <span><kbd>Del</kbd> Remove</span>
           <span><kbd>Esc</kbd> Cancel</span>
         </div>
-        </footer>
+        </footer>}
       </div>
     </div>
   );

@@ -27,9 +27,9 @@ use winapi::{
             GetCursorPos, GetDC, GetMessageW, GetMonitorInfoW, GetWindowLongPtrW, KillTimer,
             RegisterClassW, ReleaseDC, SetCursorPos, SetThreadDpiAwarenessContext, SetTimer,
             SetWindowLongPtrW, SetWindowsHookExW, SystemParametersInfoW, TranslateMessage,
-            CREATESTRUCTW, GWLP_USERDATA, HC_ACTION, MONITORINFOEXW, MSG, MSLLHOOKSTRUCT,
-            SPI_GETDESKWALLPAPER, WH_MOUSE_LL, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_MOUSEMOVE,
-            WM_NCCREATE, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW,
+            CREATESTRUCTW, GWLP_USERDATA, HC_ACTION, MONITORINFOEXW, MONITORINFOF_PRIMARY, MSG,
+            MSLLHOOKSTRUCT, SPI_GETDESKWALLPAPER, WH_MOUSE_LL, WM_DISPLAYCHANGE, WM_DPICHANGED,
+            WM_MOUSEMOVE, WM_NCCREATE, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW,
         },
     },
 };
@@ -57,6 +57,11 @@ extern "system" {
     ) -> i32;
 }
 
+#[link(name = "shcore")]
+extern "system" {
+    fn GetDpiForMonitor(monitor: HMONITOR, dpi_type: i32, dpi_x: *mut u32, dpi_y: *mut u32) -> i32;
+}
+
 fn wide(value: &[u16]) -> String {
     let len = value.iter().position(|c| *c == 0).unwrap_or(value.len());
     OsString::from_wide(&value[..len])
@@ -64,7 +69,7 @@ fn wide(value: &[u16]) -> String {
         .into_owned()
 }
 
-fn display_ids() -> HashMap<String, String> {
+fn display_ids() -> HashMap<String, (String, String)> {
     unsafe {
         let (mut path_count, mut mode_count) = (0, 0);
         if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count) != 0
@@ -103,7 +108,10 @@ fn display_ids() -> HashMap<String, String> {
                 {
                     Some((
                         wide(&source.viewGdiDeviceName),
-                        wide(&target.monitorDevicePath),
+                        (
+                            wide(&target.monitorDevicePath),
+                            wide(&target.monitorFriendlyDeviceName),
+                        ),
                     ))
                 } else {
                     None
@@ -114,11 +122,11 @@ fn display_ids() -> HashMap<String, String> {
 }
 
 unsafe extern "system" fn enumerate(monitor: HMONITOR, _: HDC, _: LPRECT, data: LPARAM) -> BOOL {
-    let monitors = &mut *(data as *mut Vec<MONITORINFOEXW>);
+    let monitors = &mut *(data as *mut Vec<(HMONITOR, MONITORINFOEXW)>);
     let mut info: MONITORINFOEXW = mem::zeroed();
     info.cbSize = mem::size_of::<MONITORINFOEXW>() as u32;
     if GetMonitorInfoW(monitor, &mut info as *mut _ as *mut _) == TRUE {
-        monitors.push(info);
+        monitors.push((monitor, info));
     }
     TRUE
 }
@@ -126,7 +134,7 @@ unsafe extern "system" fn enumerate(monitor: HMONITOR, _: HDC, _: LPRECT, data: 
 pub(crate) fn list_monitors() -> Vec<Monitor> {
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let ids = display_ids();
-    let mut infos: Vec<MONITORINFOEXW> = Vec::new();
+    let mut infos: Vec<(HMONITOR, MONITORINFOEXW)> = Vec::new();
     if unsafe {
         EnumDisplayMonitors(
             ptr::null_mut(),
@@ -138,14 +146,28 @@ pub(crate) fn list_monitors() -> Vec<Monitor> {
     {
         return Vec::new();
     }
-    infos
+    let mut monitors: Vec<_> = infos
         .into_iter()
-        .map(|info| {
+        .enumerate()
+        .map(|(index, (handle, info))| {
             let name = wide(&info.szDevice);
             let r = info.rcMonitor;
+            let (mut dpi, mut dpi_y) = (96, 96);
+            unsafe { GetDpiForMonitor(handle, 0, &mut dpi, &mut dpi_y) };
+            let (id, model) = ids
+                .get(&name)
+                .cloned()
+                .unwrap_or_else(|| (name.clone(), String::new()));
             Monitor {
-                id: ids.get(&name).cloned().unwrap_or_else(|| name.clone()),
+                id,
                 name,
+                model: if model.is_empty() {
+                    format!("Display {}", index + 1)
+                } else {
+                    model
+                },
+                scale: dpi as f64 / 96.0,
+                primary: info.dwFlags & MONITORINFOF_PRIMARY != 0,
                 border: Border {
                     left: r.left,
                     top: r.top,
@@ -156,7 +178,9 @@ pub(crate) fn list_monitors() -> Vec<Monitor> {
                 height: r.bottom - r.top,
             }
         })
-        .collect()
+        .collect();
+    crate::monitor::unique_models(&mut monitors);
+    monitors
 }
 
 pub(crate) fn wallpaper(id: &str) -> Option<PathBuf> {

@@ -143,6 +143,9 @@ mod tests {
         let m = |name: &str, left, top, width, height| Monitor {
             id: name.into(),
             name: name.into(),
+            model: name.into(),
+            scale: 1.0,
+            primary: name == "main",
             border: Border {
                 left,
                 top,

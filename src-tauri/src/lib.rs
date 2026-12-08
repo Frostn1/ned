@@ -9,7 +9,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use std::{collections::HashSet, io::Cursor, path::PathBuf, sync::atomic::Ordering};
 use tauri::{
-    menu::{CheckMenuItem, Menu, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, WindowEvent,
 };
@@ -24,6 +24,49 @@ struct Snapshot {
 struct TrayItems {
     pause: CheckMenuItem<tauri::Wry>,
     autostart: CheckMenuItem<tauri::Wry>,
+}
+
+#[cfg(windows)]
+fn light_taskbar() -> bool {
+    use std::{mem, ptr};
+    use winapi::{
+        shared::minwindef::DWORD,
+        um::winreg::{RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY_CURRENT_USER},
+    };
+    let path: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\0"
+        .encode_utf16()
+        .collect();
+    let value: Vec<u16> = "SystemUsesLightTheme\0".encode_utf16().collect();
+    unsafe {
+        let mut key = ptr::null_mut();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, 0x20019, &mut key) != 0 {
+            return false;
+        }
+        let (mut kind, mut data, mut size): (DWORD, DWORD, DWORD) =
+            (0, 0, mem::size_of::<DWORD>() as DWORD);
+        let ok = RegQueryValueExW(
+            key,
+            value.as_ptr(),
+            ptr::null_mut(),
+            &mut kind,
+            &mut data as *mut _ as *mut u8,
+            &mut size,
+        ) == 0;
+        RegCloseKey(key);
+        ok && kind == 4 && data == 1
+    }
+}
+
+fn tray_icon() -> tauri::image::Image<'static> {
+    #[cfg(windows)]
+    let bytes = if light_taskbar() {
+        include_bytes!("../icons/tray-dark.png").as_slice()
+    } else {
+        include_bytes!("../icons/tray-light.png").as_slice()
+    };
+    #[cfg(not(windows))]
+    let bytes = include_bytes!("../icons/tray-dark.png").as_slice();
+    tauri::image::Image::from_bytes(bytes).expect("valid tray icon")
 }
 
 fn config_path(app: &AppHandle) -> PathBuf {
@@ -183,7 +226,7 @@ pub fn run() {
             let pause = CheckMenuItem::with_id(
                 app,
                 "pause",
-                "Pause ned",
+                "Pause",
                 true,
                 !snapshot.config.enabled,
                 None::<&str>,
@@ -197,13 +240,15 @@ pub fn run() {
                 None::<&str>,
             )?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &pause, &autostart, &quit])?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let menu = Menu::with_items(app, &[&open, &pause, &autostart, &separator, &quit])?;
             app.manage(TrayItems {
                 pause: pause.clone(),
                 autostart: autostart.clone(),
             });
-            TrayIconBuilder::new()
-                .icon(app.default_window_icon().expect("app icon").clone())
+            #[allow(unused_mut)]
+            let mut tray = TrayIconBuilder::new()
+                .icon(tray_icon())
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
@@ -243,8 +288,12 @@ pub fn run() {
                     }
                     "quit" => app.exit(0),
                     _ => {}
-                })
-                .build(app)?;
+                });
+            #[cfg(target_os = "macos")]
+            {
+                tray = tray.icon_as_template(true);
+            }
+            tray.build(app)?;
             if std::env::args().any(|arg| arg == "--hidden") {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide();

@@ -152,6 +152,9 @@ mod tests {
             Monitor {
                 id: "stable-1".into(),
                 name: "Display 1".into(),
+                model: "Display 1".into(),
+                scale: 1.0,
+                primary: true,
                 border: Border {
                     left: 0,
                     top: 0,
@@ -164,6 +167,9 @@ mod tests {
             Monitor {
                 id: "stable-2".into(),
                 name: "Display 2".into(),
+                model: "Display 2".into(),
+                scale: 1.0,
+                primary: false,
                 border: Border {
                     left: 1,
                     top: 0,

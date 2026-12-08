@@ -71,15 +71,42 @@ fn display_uuid(id: u32) -> String {
 }
 
 pub(crate) fn list_monitors() -> Vec<Monitor> {
-    CGDisplay::active_displays()
+    let main = CGDisplay::main().id;
+    let mut monitors: Vec<_> = CGDisplay::active_displays()
         .unwrap_or_default()
         .into_iter()
-        .map(|id| {
+        .enumerate()
+        .map(|(index, id)| {
             let display = CGDisplay::new(id);
             let bounds = display.bounds();
+            let mut model = String::new();
+            let mut scale = 1.0;
+            unsafe {
+                let screens: *mut objc::runtime::Object = msg_send![class!(NSScreen), screens];
+                let count: usize = msg_send![screens, count];
+                for screen_index in 0..count {
+                    let screen: *mut objc::runtime::Object = msg_send![screens, objectAtIndex: screen_index];
+                    let description: *mut objc::runtime::Object = msg_send![screen, deviceDescription];
+                    let key: *mut objc::runtime::Object = msg_send![class!(NSString), stringWithUTF8String: b"NSScreenNumber\0".as_ptr()];
+                    let number: *mut objc::runtime::Object = msg_send![description, objectForKey: key];
+                    let screen_id: u32 = msg_send![number, unsignedIntValue];
+                    if screen_id == id {
+                        let localized: *mut objc::runtime::Object = msg_send![screen, localizedName];
+                        let utf8: *const i8 = msg_send![localized, UTF8String];
+                        if !utf8.is_null() {
+                            model = std::ffi::CStr::from_ptr(utf8).to_string_lossy().into_owned();
+                        }
+                        scale = msg_send![screen, backingScaleFactor];
+                        break;
+                    }
+                }
+            }
             Monitor {
                 id: display_uuid(id),
                 name: format!("Display {}", id),
+                model: if model.is_empty() { format!("Display {}", index + 1) } else { model },
+                scale,
+                primary: id == main,
                 border: Border {
                     left: bounds.origin.x.round() as i32,
                     top: bounds.origin.y.round() as i32,
@@ -90,7 +117,9 @@ pub(crate) fn list_monitors() -> Vec<Monitor> {
                 height: display.pixels_high() as i32,
             }
         })
-        .collect()
+        .collect();
+    crate::monitor::unique_models(&mut monitors);
+    monitors
 }
 
 pub(crate) fn wallpaper(id: &str) -> Option<PathBuf> {
