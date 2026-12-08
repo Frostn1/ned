@@ -1,5 +1,7 @@
+use objc::{class, msg_send, sel, sel_impl};
 use std::{
     ffi::c_void,
+    path::PathBuf,
     ptr,
     sync::{atomic::Ordering, Mutex},
     time::Duration,
@@ -83,6 +85,46 @@ pub(crate) fn list_monitors() -> Vec<Monitor> {
             }
         })
         .collect()
+}
+
+pub(crate) fn wallpaper(id: &str) -> Option<PathBuf> {
+    let display = CGDisplay::active_displays()
+        .ok()?
+        .into_iter()
+        .find(|display| display_uuid(*display).eq_ignore_ascii_case(id))?;
+    unsafe {
+        let screens: *mut objc::runtime::Object = msg_send![class!(NSScreen), screens];
+        let count: usize = msg_send![screens, count];
+        for index in 0..count {
+            let screen: *mut objc::runtime::Object = msg_send![screens, objectAtIndex: index];
+            let description: *mut objc::runtime::Object = msg_send![screen, deviceDescription];
+            let key: *mut objc::runtime::Object =
+                msg_send![class!(NSString), stringWithUTF8String: b"NSScreenNumber\0".as_ptr()];
+            let number: *mut objc::runtime::Object = msg_send![description, objectForKey: key];
+            let screen_id: u32 = msg_send![number, unsignedIntValue];
+            if screen_id != display {
+                continue;
+            }
+            let workspace: *mut objc::runtime::Object =
+                msg_send![class!(NSWorkspace), sharedWorkspace];
+            let url: *mut objc::runtime::Object =
+                msg_send![workspace, desktopImageURLForScreen: screen];
+            if url.is_null() {
+                return None;
+            }
+            let path: *mut objc::runtime::Object = msg_send![url, path];
+            let utf8: *const i8 = msg_send![path, UTF8String];
+            if utf8.is_null() {
+                return None;
+            }
+            return Some(PathBuf::from(
+                std::ffi::CStr::from_ptr(utf8)
+                    .to_string_lossy()
+                    .into_owned(),
+            ));
+        }
+    }
+    None
 }
 
 unsafe extern "C" fn displays_changed(_: u32, flags: u32, user_info: *const c_void) {

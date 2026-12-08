@@ -95,6 +95,8 @@ function App() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [wallpapers, setWallpapers] = useState<Record<string, string | null>>({});
+  const [hoveredLink, setHoveredLink] = useState<number | null>(null);
   const [permission, setPermission] = useState<boolean | null>(null);
   const [autostart, setAutostart] = useState(false);
   const [unit, setUnit] = useState(1);
@@ -105,6 +107,8 @@ function App() {
     return invoke<{ monitors: Monitor[]; config: Config }>("load").then((s) => {
       setMonitors(s.monitors);
       setConfig(s.config);
+      Promise.all(s.monitors.map((m) => invoke<string | null>("wallpaper", { id: m.id }).then((value) => [m.id, value] as const)))
+        .then((entries) => setWallpapers(Object.fromEntries(entries)));
     });
   }
 
@@ -160,7 +164,7 @@ function App() {
 
   /** Control points of the curve between two edge points, bowed round the monitors when the ends face away from each other. */
   function controls(p: Pt, n: Pt, q: Pt, m: Pt, between: Pt): [Pt, Pt] {
-    const k = Math.max(dist(p, q) * 0.35, (maxX - minX) * 0.05);
+    const k = Math.min(Math.max(dist(p, q) * 0.35, (maxX - minX) * 0.05), (maxY - minY) * 0.45);
     const towards = (q.x - p.x) * n.x + (q.y - p.y) * n.y;
     if (towards >= 0) return [add(p, n, k), add(q, m, k)];
     const perp = n.x !== 0 ? { x: 0, y: -1 } : { x: -1, y: 0 };
@@ -169,8 +173,8 @@ function App() {
     const dir = { x: perp.x * sign, y: perp.y * sign };
     const mid = lerp(p, q, 0.5);
     const toBound = dir.y < 0 ? mid.y - minY : dir.y > 0 ? maxY - mid.y : dir.x < 0 ? mid.x - minX : maxX - mid.x;
-    const lift = toBound * 1.5 + k;
-    const out = k + lift * 0.6;
+    const lift = toBound * 1.2 + k * 0.4;
+    const out = k + lift * 0.3;
     return [add(add(p, n, out), dir, lift), add(add(q, m, out), dir, lift)];
   }
 
@@ -189,7 +193,7 @@ function App() {
       return Math.hypot(dx, dy);
     })).filter((v) => v > 0);
     const gap = Math.max(6, (gaps.length ? Math.min(...gaps) : 12) / 2);
-    const margin = Math.max(12, gap, Math.max(maxX - minX, maxY - minY) * 0.03);
+    const margin = Math.max(12, gap, Math.max(maxX - minX, maxY - minY) * 0.06);
     const ring = { left: minX - margin, top: minY - margin, right: maxX + margin, bottom: maxY + margin };
     const escapes = (normal: Pt): Side[] => {
       const perpendicular = { x: -normal.y, y: normal.x };
@@ -260,7 +264,13 @@ function App() {
     let path = `M${P(points[0])}`;
     const samples = [points[0]];
     for (let i = 1; i < points.length - 1; i++) {
-      const radius = Math.min(24, dist(points[i - 1], points[i]) / 2, dist(points[i], points[i + 1]) / 2);
+      const radius = Math.min(margin * 2, dist(points[i - 1], points[i]) / 2, dist(points[i], points[i + 1]) / 2);
+      // A route can fold back on itself (both escapes land on the same point), leaving no room to round.
+      if (radius < 1e-6) {
+        path += ` L${P(points[i])}`;
+        samples.push(points[i]);
+        continue;
+      }
       const before = add(points[i], { x: points[i - 1].x - points[i].x, y: points[i - 1].y - points[i].y }, radius / dist(points[i - 1], points[i]));
       const after = add(points[i], { x: points[i + 1].x - points[i].x, y: points[i + 1].y - points[i].y }, radius / dist(points[i + 1], points[i]));
       path += ` L${P(before)} Q${P(points[i])} ${P(after)}`;
@@ -439,13 +449,6 @@ function App() {
   const toSpan = hover ? freeSpan(hover, config.links) : null;
   const hoverBlocked = !!fromSpan && !!toSpan && (fromSpan[1] - fromSpan[0] < MIN_SPAN || toSpan[1] - toSpan[0] < MIN_SPAN);
 
-  const hint = message ??
-    (drag?.kind === "connect"
-      ? hoverBlocked ? "That edge has no free part left." : "Release on another edge to link."
-      : selected !== null
-        ? "Drag the ends to resize, the bar to slide."
-        : "Drag an edge onto another edge to link.");
-
   const sel = selected !== null && selected < config.links.length ? selected : null;
   const W = (px: number) => px * unit;
 
@@ -507,17 +510,22 @@ function App() {
                 <stop offset="1" stopColor="#121315" />
               </linearGradient>
             </defs>
-            {monitors.map((m) => {
+            {monitors.map((m, monitorIndex) => {
               const r = boxes.get(m.id)!;
               return (
                 <g key={m.id}>
-                  <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="url(#monitor-fill)" stroke="rgba(255,255,255,0.08)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-                  <line x1={r.x + W(10)} y1={r.y + W(1)} x2={r.x + r.w - W(10)} y2={r.y + W(1)} stroke="rgba(255,255,255,0.06)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-                  <text className="monitor-name" x={r.x + r.w / 2} y={r.y + r.h / 2} textAnchor="middle" fill="#ededef" fontSize={W(14)} fontWeight={600}>
+                  <defs><clipPath id={`screen-${monitorIndex}`}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} /></clipPath></defs>
+                  <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="#050506" stroke="#050506" strokeWidth={6} vectorEffect="non-scaling-stroke" />
+                  <g clipPath={`url(#screen-${monitorIndex})`}>
+                    <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="url(#monitor-fill)" />
+                    {wallpapers[m.id] && <image href={wallpapers[m.id]!} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid slice" />}
+                    {wallpapers[m.id] && <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="#0a0a0b" fillOpacity={0.45} />}
+                    <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="none" stroke="rgba(0,0,0,.28)" strokeWidth={W(8)} />
+                  </g>
+                  <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                  <text className="monitor-name" x={r.x + W(2)} y={r.y + r.h + W(22)} fill="#ededef" fontSize={W(12)} fontWeight={500}>
                     {displayName(m.name)}
-                  </text>
-                  <text className="monitor-resolution" x={r.x + r.w / 2} y={r.y + r.h / 2 + W(19)} textAnchor="middle" fill="#8a8f98" fontSize={W(11)}>
-                    {m.width} × {m.height}
+                    <tspan className="monitor-resolution" dx={W(8)} fill="#8a8f98" fontSize={W(11)} fontWeight={400}>{m.width} × {m.height}</tspan>
                   </text>
                   {SIDES.map((side) => {
                     const edge = { monitor: m.id, side };
@@ -536,15 +544,23 @@ function App() {
               if (!s) return null;
               const on = sel === i;
               return (
-                <g key={i} className={fresh === i ? "portal-in" : undefined}>
+                <g key={i} className={fresh === i ? "portal-in" : undefined} onPointerEnter={() => setHoveredLink(i)} onPointerLeave={() => setHoveredLink(null)}>
                   <path d={s.centreLine} fill="none" stroke="transparent" strokeWidth={24} vectorEffect="non-scaling-stroke"
                     data-link={i} style={{ cursor: "pointer" }} />
+                  <path d={s.centreLine} fill="none" stroke={colours[i]} strokeOpacity={0.18} strokeWidth={12}
+                    strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                   <path d={s.centreLine} fill="none" stroke={colours[i]} strokeOpacity={on ? 1 : 0.85} strokeWidth={4}
                     strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                  <path d={s.centreLine} fill="none" stroke="#ededef" strokeOpacity={0.2} strokeWidth={4}
-                    className="flow" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                  <path d={s.centreLine} fill="none" stroke={colours[i]} strokeWidth={5} pathLength={100} strokeDasharray="2.5 95 2.5"
+                    strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                  <path id={`portal-path-${i}`} d={s.centreLine} fill="none" stroke="none" pointerEvents="none" />
+                  <path className="portal-cursor" d={`M0 0 L0 ${W(12)} L${W(3.2)} ${W(8.6)} L${W(5.8)} ${W(14)} L${W(8.2)} ${W(12.8)} L${W(5.5)} ${W(7.5)} L${W(10)} ${W(7)} Z`} fill={colours[i]} stroke="#0a0a0b" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none">
+                    <animateMotion dur="3.6s" begin={`${i * 0.43}s`} repeatCount="indefinite" rotate="0" keyTimes="0;0.833;1" keyPoints="0;1;1" calcMode="spline" keySplines=".45 0 .55 1;0 0 1 1"><mpath href={`#portal-path-${i}`} /></animateMotion>
+                  </path>
                   {(["a", "b"] as const).map((end) => {
                     const [p0, p1] = end === "a" ? [s.a0, s.a1] : [s.b0, s.b1];
+                    const vertical = config.links[i][end].side === "left" || config.links[i][end].side === "right";
+                    const spanLength = dist(p0, p1);
                     return (
                       <g key={end}>
                         <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="transparent" strokeWidth={26} vectorEffect="non-scaling-stroke"
@@ -553,12 +569,12 @@ function App() {
                           vectorEffect="non-scaling-stroke" pointerEvents="none" />
                         {(["start", "end"] as const).map((which) => {
                           const p = which === "start" ? p0 : p1;
-                          return (
-                            <circle key={which} cx={p.x} cy={p.y} r={W(8)} fill="#fff" stroke={colours[i]}
-                              strokeWidth={2.5} vectorEffect="non-scaling-stroke" data-link={i} data-end={end} data-handle={which}
-                              style={{ cursor: "ew-resize", transition: "r 150ms ease-out" }} />
-                          );
+                          const q = lerp(p0, p1, which === "start" ? Math.min(1, W(14) / spanLength) : Math.max(0, 1 - W(14) / spanLength));
+                          return <line key={which} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="transparent" strokeWidth={26} vectorEffect="non-scaling-stroke" data-link={i} data-end={end} data-handle={which} style={{ cursor: vertical ? "ns-resize" : "ew-resize" }} />;
                         })}
+                        {(on || hoveredLink === i || (drag && "link" in drag && drag.link === i)) && [p0, p1].map((p, gripIndex) => vertical
+                          ? <rect key={gripIndex} x={p.x - W(2)} y={p.y - W(5)} width={W(4)} height={W(10)} rx={W(2)} fill={colours[i]} stroke="#0a0a0b" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                          : <rect key={gripIndex} x={p.x - W(5)} y={p.y - W(2)} width={W(10)} height={W(4)} rx={W(2)} fill={colours[i]} stroke="#0a0a0b" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
                       </g>
                     );
                   })}
@@ -584,15 +600,12 @@ function App() {
                       stroke={BRAND} strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                     <path d={`M${from.x} ${from.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${target.x} ${target.y}`} fill="none"
                       stroke="#ededef" strokeOpacity={0.2} strokeWidth={4} className="flow" vectorEffect="non-scaling-stroke" />
-                    <circle cx={from.x} cy={from.y} r={W(8)} fill="#fff" stroke={BRAND} strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
-                    <circle cx={target.x} cy={target.y} r={W(8)} fill="#fff" stroke={BRAND}
-                      strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
                   </g>
                 );
               })()}
           </svg>
         )}
-        <p className="command-hint">{hint}</p>
+        {(message || hoverBlocked) && <div className="refusal-toast">{message ?? "That edge has no free part left."}</div>}
         <footer className="command-bar">
         <ul className="portal-list">
           {config.links.map((l, i) => (

@@ -7,7 +7,10 @@ fn main() {
     }
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
         let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
-        println!("cargo:rustc-link-arg={}", out.join("libresource.a").display());
+        println!(
+            "cargo:rustc-link-arg={}",
+            out.join("libresource.a").display()
+        );
     } else {
         // MSVC rejects the manifest resource twice in the bin (LNK1123), so tests get comctl32
         // resolved on first call instead, which they never make.

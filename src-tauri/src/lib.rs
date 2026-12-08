@@ -5,8 +5,9 @@ mod monitor;
 mod platform;
 
 use crate::{db::Config, monitor::Monitor};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
-use std::{path::PathBuf, sync::atomic::Ordering};
+use std::{io::Cursor, path::PathBuf, sync::atomic::Ordering};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -86,6 +87,23 @@ fn request_permission() -> bool {
 }
 
 #[tauri::command]
+fn wallpaper(id: String) -> Option<String> {
+    let path = platform::wallpaper(&id)?;
+    let image = image::open(path).ok()?;
+    let image = if image.width() > 640 {
+        image.resize(640, u32::MAX, image::imageops::FilterType::Lanczos3)
+    } else {
+        image
+    };
+    let mut jpeg = Cursor::new(Vec::new());
+    image.write_to(&mut jpeg, image::ImageFormat::Jpeg).ok()?;
+    Some(format!(
+        "data:image/jpeg;base64,{}",
+        STANDARD.encode(jpeg.into_inner())
+    ))
+}
+
+#[tauri::command]
 fn get_autostart(app: AppHandle) -> Result<bool, String> {
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
 }
@@ -117,7 +135,8 @@ pub fn run() {
             permission,
             request_permission,
             get_autostart,
-            set_autostart
+            set_autostart,
+            wallpaper
         ])
         .setup(|app| {
             let snapshot = current(app.handle());

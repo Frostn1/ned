@@ -1,6 +1,6 @@
 use std::{
-    collections::HashMap, ffi::OsString, mem, os::windows::prelude::OsStringExt, ptr,
-    sync::atomic::Ordering,
+    collections::HashMap, ffi::OsString, mem, os::windows::prelude::OsStringExt, path::PathBuf,
+    ptr, sync::atomic::Ordering,
 };
 
 use tauri::{AppHandle, Emitter};
@@ -10,7 +10,10 @@ use winapi::{
         windef::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, HDC, HMONITOR, LPRECT, POINT},
     },
     um::{
+        combaseapi::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL},
         libloaderapi::GetModuleHandleW,
+        objbase::COINIT_APARTMENTTHREADED,
+        shobjidl_core::{CLSID_DesktopWallpaper, IDesktopWallpaper},
         wingdi::{
             DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
             DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
@@ -18,8 +21,9 @@ use winapi::{
         },
         winuser::{
             CallNextHookEx, EnumDisplayMonitors, GetCursorPos, GetMessageW, GetMonitorInfoW,
-            SetCursorPos, SetThreadDpiAwarenessContext, SetTimer, SetWindowsHookExW, HC_ACTION,
-            MONITORINFOEXW, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL, WM_MOUSEMOVE, WM_TIMER,
+            SetCursorPos, SetThreadDpiAwarenessContext, SetTimer, SetWindowsHookExW,
+            SystemParametersInfoW, HC_ACTION, MONITORINFOEXW, MSG, MSLLHOOKSTRUCT,
+            SPI_GETDESKWALLPAPER, WH_MOUSE_LL, WM_MOUSEMOVE, WM_TIMER,
         },
     },
 };
@@ -147,6 +151,50 @@ pub(crate) fn list_monitors() -> Vec<Monitor> {
             }
         })
         .collect()
+}
+
+pub(crate) fn wallpaper(id: &str) -> Option<PathBuf> {
+    unsafe {
+        CoInitializeEx(ptr::null_mut(), COINIT_APARTMENTTHREADED);
+        let mut desktop: *mut IDesktopWallpaper = ptr::null_mut();
+        let mut value = ptr::null_mut();
+        let monitor: Vec<u16> = id.encode_utf16().chain(Some(0)).collect();
+        if CoCreateInstance(
+            &CLSID_DesktopWallpaper,
+            ptr::null_mut(),
+            CLSCTX_ALL,
+            &<IDesktopWallpaper as winapi::Interface>::uuidof(),
+            &mut desktop as *mut _ as *mut _,
+        ) >= 0
+        {
+            let ok = (*desktop).GetWallpaper(monitor.as_ptr(), &mut value) >= 0 && !value.is_null();
+            (*desktop).Release();
+            if ok {
+                let len = (0..).take_while(|&i| *value.add(i) != 0).count();
+                let path =
+                    PathBuf::from(OsString::from_wide(std::slice::from_raw_parts(value, len)));
+                CoTaskMemFree(value.cast());
+                if !path.as_os_str().is_empty() {
+                    return Some(path);
+                }
+            }
+        }
+        let mut value = [0u16; 32768];
+        if SystemParametersInfoW(
+            SPI_GETDESKWALLPAPER,
+            value.len() as u32,
+            value.as_mut_ptr() as *mut _,
+            0,
+        ) == TRUE
+        {
+            let len = value.iter().position(|c| *c == 0).unwrap_or(value.len());
+            let path = PathBuf::from(OsString::from_wide(&value[..len]));
+            if !path.as_os_str().is_empty() {
+                return Some(path);
+            }
+        }
+    }
+    None
 }
 
 unsafe extern "system" fn on_mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
