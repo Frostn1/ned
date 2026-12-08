@@ -101,7 +101,6 @@ function App() {
   const [screenCaptureAllowed, setScreenCaptureAllowed] = useState(true);
   const [hoveredLink, setHoveredLink] = useState<number | null>(null);
   const [permission, setPermission] = useState<boolean | null>(null);
-  const [autostart, setAutostart] = useState(false);
   const [unit, setUnit] = useState(1);
   const [maximized, setMaximized] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
@@ -120,7 +119,6 @@ function App() {
 
   useEffect(() => {
     reload();
-    invoke<boolean>("get_autostart").then(setAutostart);
     invoke<boolean>("permission").then(setPermission);
     invoke<boolean>("screen_capture_allowed").then(setScreenCaptureAllowed);
     const unlisten = Promise.all([listen("monitors-changed", reload), listen("config-changed", reload)]);
@@ -475,20 +473,6 @@ function App() {
     setDrag(null);
   }
 
-  const moved = Object.values(offsets).some((o) => Math.abs(o.x) + Math.abs(o.y) > 0.5);
-
-  function resetLayout() {
-    const from = offsets;
-    const t0 = performance.now();
-    const step = (now: number) => {
-      const t = Math.min((now - t0) / 260, 1);
-      const k = (1 - t) ** 3;
-      setOffsets(Object.fromEntries(Object.entries(from).map(([n, o]) => [n, { x: o.x * k, y: o.y * k }])));
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-
   const fromSpan = drag?.kind === "connect" ? freeSpan(drag.from, config.links) : null;
   const toSpan = hover ? freeSpan(hover, config.links) : null;
   const hoverBlocked = !!fromSpan && !!toSpan && (fromSpan[1] - fromSpan[0] < MIN_SPAN || toSpan[1] - toSpan[0] < MIN_SPAN);
@@ -503,21 +487,6 @@ function App() {
       }}>
         <div className="brand" data-tauri-drag-region><img src={appIcon} alt="" /><span className="wordmark">ned</span></div>
         <div className="header-actions">
-          {moved && (
-            <span className="view-note">
-              Moved in this view only. Windows' display arrangement is unchanged.{" "}
-              <button className="text-button" onClick={resetLayout}>
-                Reset view
-              </button>
-            </span>
-          )}
-          <span className="status-line">{config.links.length === 0 ? "No portals" : `${config.links.length} portal${config.links.length === 1 ? "" : "s"}`} · {monitors.length} display{monitors.length === 1 ? "" : "s"}</span>
-          <label className="toggle-label">
-            <input type="checkbox" className="toggle-input" checked={autostart}
-              onChange={(e) => { const on = e.target.checked; setAutostart(on); invoke("set_autostart", { on }); }} />
-            <span className="toggle-track" aria-hidden="true"><span /></span>
-            <span>Start at login</span>
-          </label>
           {isMac && !screenCaptureAllowed && (
             <button className="text-button" onClick={() => invoke<boolean>("request_screen_capture").then(setScreenCaptureAllowed)}>
               Show screen content

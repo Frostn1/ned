@@ -9,21 +9,13 @@ button:focus-visible, [role="button"]:focus-visible { outline: 2px solid #38bdf8
 .app-header { position: relative; height: 36px; flex: 0 0 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .macos .app-header { height: 40px; flex-basis: 40px; padding-left: 78px; }
 .windows .app-header { padding-right: 154px; }
-.brand, .header-actions, .toggle-label { display: flex; align-items: center; }
+.brand, .header-actions { display: flex; align-items: center; }
 .brand { gap: 8px; }
 .brand img { width: 16px; height: 16px; }
 .wordmark { font-size: 13px; font-weight: 500; letter-spacing: -.01em; }
 .header-actions { gap: 16px; min-width: 0; }
-.status-line, .view-note { color: #8a8f98; font-size: 12px; white-space: nowrap; }
 .text-button { padding: 0; color: #c9cbd0; background: none; border: 0; cursor: pointer; transition: color 150ms ease-out; }
 .text-button:hover { color: #fff; }
-.toggle-label { gap: 7px; cursor: pointer; color: #8a8f98; font-size: 12px; white-space: nowrap; }
-.toggle-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.toggle-track { box-sizing: border-box; width: 26px; height: 15px; padding: 2px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; background: #1a1b1e; transition: background 150ms ease-out, border-color 150ms ease-out; }
-.toggle-track span { display: block; width: 9px; height: 9px; border-radius: 50%; background: #8a8f98; transition: transform 150ms ease-out, background 150ms ease-out; }
-.toggle-input:checked + .toggle-track { background: #38bdf8; border-color: #38bdf8; }
-.toggle-input:checked + .toggle-track span { background: #fff; transform: translateX(11px); }
-.toggle-input:focus-visible + .toggle-track { outline: 2px solid #38bdf8; outline-offset: 2px; }
 .window-controls { position: absolute; top: 0; right: 0; display: flex; height: 36px; }
 .window-controls button { width: 46px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; color: #c9cbd0; background: transparent; transition: background 80ms ease-out; }
 .window-controls button:hover { background: #ffffff14; }
@@ -61,4 +53,4 @@ kbd { box-sizing: border-box; min-width: 24px; height: 20px; display: inline-gri
 @keyframes portal-in { from { opacity: 0; } to { opacity: 1; } }
 .portal-in { animation: portal-in .35s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } .flow, .portal-in { animation: none; } }
-@media (max-width: 900px) { .view-note, .key-hints span:first-child { display: none; } }
+@media (max-width: 900px) { .key-hints span:first-child { display: none; } }
