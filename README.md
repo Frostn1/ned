@@ -18,7 +18,7 @@ Windows and macOS only let the cursor cross where two monitors touch. ned lets y
 [Download](#download) · [How it works](#how-it-works) · [Examples](#examples) · [Limits](#limits) · [Develop](#develop)
 
 <p align="center">
-  <img src="docs/ned-ui.png" width="600" alt="The ned window: two 2560x1440 monitors drawn to scale with their model names. One portal wraps the right edge of one monitor round to the left edge of the other, another joins the two top edges, and both are listed in the bar at the bottom">
+  <img src="docs/ned-ui.png" width="600" alt="The ned window: two 2560x1440 monitors drawn to scale with their model names. One portal wraps the left edge of one monitor round to the right edge of the other, one joins the two top edges, and one joins parts of the two bottom edges">
   <br>
   <sub>The real ned window on Windows: two portals made by dragging edge to edge, one resized to half its edge, each in its own colour.</sub>
 </p>
