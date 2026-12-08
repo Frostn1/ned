@@ -822,7 +822,7 @@ export default function Canvas({ monitors, links, enabled, hidden, onSave, captu
         </div>
       )}
 
-      {links.length === 0 && <div className="empty-state"><strong>Link two edges</strong><span>Drag from any screen edge onto another edge. The cursor will cross between them.</span></div>}
+      {links.length === 0 && toast === null && <div className="empty-state"><strong>Link two edges</strong><span>Drag from any screen edge onto another edge. The cursor will cross between them.</span></div>}
       {links.length > 0 && (
         <footer className="command-bar">
           <ul className="portal-list">
