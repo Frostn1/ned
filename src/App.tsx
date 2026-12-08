@@ -435,12 +435,16 @@ function App() {
     requestAnimationFrame(step);
   }
 
+  const fromSpan = drag?.kind === "connect" ? freeSpan(drag.from, config.links) : null;
+  const toSpan = hover ? freeSpan(hover, config.links) : null;
+  const hoverBlocked = !!fromSpan && !!toSpan && (fromSpan[1] - fromSpan[0] < MIN_SPAN || toSpan[1] - toSpan[0] < MIN_SPAN);
+
   const hint = message ??
-    drag?.kind === "connect"
-      ? "Release on another edge to link."
+    (drag?.kind === "connect"
+      ? hoverBlocked ? "That edge has no free part left." : "Release on another edge to link."
       : selected !== null
         ? "Drag the ends to resize, the bar to slide."
-        : "Drag an edge onto another edge to link.";
+        : "Drag an edge onto another edge to link.");
 
   const sel = selected !== null && selected < config.links.length ? selected : null;
   const W = (px: number) => px * unit;
@@ -519,13 +523,9 @@ function App() {
                     const edge = { monitor: m.id, side };
                     const [p0, p1] = line(edge)!;
                     const lit = hover && onEdge(hover, edge);
-                    const fromSpan = drag?.kind === "connect" ? freeSpan(drag.from, config.links) : null;
-                    const toSpan = freeSpan(edge, config.links);
-                    const blocked = lit && fromSpan &&
-                      (fromSpan[1] - fromSpan[0] < MIN_SPAN || toSpan[1] - toSpan[0] < MIN_SPAN);
                     return (
-                      <line key={side} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={blocked ? "#f87171" : lit ? "#8a8f98" : "#3a3d44"}
-                        strokeOpacity={blocked ? 0.8 : 1} strokeWidth={lit ? 5 : 2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                      <line key={side} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={lit ? "#8a8f98" : "#3a3d44"}
+                        strokeWidth={lit ? 5 : 2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                     );
                   })}
                 </g>
@@ -565,6 +565,11 @@ function App() {
                 </g>
               );
             })}
+            {hoverBlocked && hover && (() => {
+              const [p0, p1] = line(hover)!;
+              return <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#f87171" strokeOpacity={0.8} strokeWidth={5}
+                strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />;
+            })()}
 
             {drag?.kind === "connect" &&
               (() => {
