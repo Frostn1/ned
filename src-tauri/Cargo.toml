@@ -1,6 +1,6 @@
 [package]
 name = "ned"
-version = "0.2.0"
+version = "0.3.0"
 description = "Non-Euclidean Displays: link any monitor edge to any other"
 authors = ["Frostn1"]
 license = "GPL-3.0"
@@ -17,13 +17,25 @@ name = "ned_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "=2.7.4", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "=2.12.5", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-winapi = { version = "0.3.9", features = ["winuser", "libloaderapi"] }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3.9", features = ["winuser", "libloaderapi", "wingdi", "combaseapi", "objbase", "shobjidl_core", "winreg"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+core-graphics = { version = "0.25", features = ["highsierra"] }
+objc = "0.2"
 
 [features]
 # this feature is used for production builds or when `devPath` points to the filesystem
