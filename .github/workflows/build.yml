@@ -1,0 +1,56 @@
+name: build
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: ned-windows
+            bundles: nsis
+            paths: src-tauri/target/release/bundle/nsis/*
+          - os: macos-latest
+            artifact: ned-macos
+            bundles: app,dmg
+            paths: |
+              src-tauri/target/universal-apple-darwin/release/bundle/macos/*
+              src-tauri/target/universal-apple-darwin/release/bundle/dmg/*
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --lib
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - name: Build Windows bundle
+        if: runner.os == 'Windows'
+        run: bunx tauri build --bundles ${{ matrix.bundles }}
+      - name: Build unsigned universal macOS bundle
+        if: runner.os == 'macOS'
+        run: bunx tauri build --target universal-apple-darwin --bundles ${{ matrix.bundles }}
+      - name: Smoke test macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          binary="src-tauri/target/universal-apple-darwin/release/bundle/macos/ned.app/Contents/MacOS/ned"
+          "$binary" & pid=$!
+          sleep 10
+          kill -0 "$pid"
+          kill "$pid"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.paths }}
