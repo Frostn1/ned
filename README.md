@@ -42,8 +42,10 @@ Monitors sit side by side, but nothing says the cursor has to stop at a dead edg
 - **Stable display ids.** Portals are saved against the monitor's device path (Windows) or display UUID (macOS), so renumbered displays keep their portals. Older name-based files are converted on load.
 - **Portals per monitor setup.** Unplug a display and its portals go inactive but stay saved. Plug it back in and they work again. A setup ned hasn't seen starts with only the portals whose displays are all there.
 - **Follows display changes.** A change of resolution, scaling, arrangement or main display re-lays out the window and the teleport at once (`WM_DISPLAYCHANGE` on Windows, `CGDisplayRegisterReconfigurationCallback` on macOS).
-- **Live screens.** Each display in the window shows a thumbnail of what's on it, refreshed once a second while the window is open. On macOS that needs Screen Recording access, which ned only asks for when you click **Show screen content**; until then it shows the wallpaper.
-- **Runs in the tray.** Closing the window keeps ned running in the tray or menu bar, with Open ned, Pause, Start at login and Quit.
+- **Live screens.** Each display in the window shows a thumbnail of what's on it, refreshed every 1, 2 or 5 seconds while the window is open, or not at all if you turn it off in Settings. On macOS that needs Screen Recording access, which ned only asks for when you turn live screens on; until then it shows the wallpaper.
+- **Runs in the tray.** Closing the window keeps ned running in the tray or menu bar, with Enable ned, Open ned, Settings…, Website, Start at login and Quit. On Windows the icon is moved out of the overflow the first time it appears.
+- **On/off.** The switch in the title bar, the tray, or a global shortcut (Ctrl+Alt+N, Cmd+Option+N on a Mac, rebindable) turns all portals off and on. Right-click a portal to disable just that one.
+- **Settings.** The gear or Ctrl+, (Cmd+, on a Mac): start at login, the shortcut, live screens and their refresh rate, the crossing inset, a deadzone at screen corners, saved monitor setups, and About.
 
 ## Download
 

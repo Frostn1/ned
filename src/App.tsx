@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { Menu } from "@tauri-apps/api/menu";
+import { getCurrentWindow, LogicalPosition } from "@tauri-apps/api/window";
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import appIcon from "../src-tauri/icons/32x32.png";
 import "./index.css";
+import Settings, { usePrefs } from "./Settings";
 import { Config, Edge, Link, Monitor, Side } from "./types/monitor";
 
 type Pt = { x: number; y: number };
@@ -98,10 +100,10 @@ function App() {
   const [message, setMessage] = useState<string | null>(null);
   const [wallpapers, setWallpapers] = useState<Record<string, string | null>>({});
   const [captures, setCaptures] = useState<Record<string, string | null>>({});
-  const [screenCaptureAllowed, setScreenCaptureAllowed] = useState(true);
   const [hoveredLink, setHoveredLink] = useState<number | null>(null);
   const [permission, setPermission] = useState<boolean | null>(null);
-  const [autostart, setAutostart] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const prefs = usePrefs();
   const [unit, setUnit] = useState(1);
   const [maximized, setMaximized] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
@@ -120,10 +122,12 @@ function App() {
 
   useEffect(() => {
     reload();
-    invoke<boolean>("get_autostart").then(setAutostart);
     invoke<boolean>("permission").then(setPermission);
-    invoke<boolean>("screen_capture_allowed").then(setScreenCaptureAllowed);
-    const unlisten = Promise.all([listen("monitors-changed", reload), listen("config-changed", reload)]);
+    const unlisten = Promise.all([
+      listen("monitors-changed", reload),
+      listen("config-changed", reload),
+      listen("open-settings", () => setShowSettings(true)),
+    ]);
     return () => { unlisten.then((stops) => stops.forEach((stop) => stop())); };
   }, []);
 
@@ -143,6 +147,10 @@ function App() {
   }, [permission]);
 
   useEffect(() => {
+    if (!prefs.liveScreens || showSettings) {
+      setCaptures({});
+      return;
+    }
     let stopped = false;
     let running = false;
     let timer: number | undefined;
@@ -154,7 +162,7 @@ function App() {
         if (!stopped) setCaptures(Object.fromEntries(entries));
       } finally {
         running = false;
-        if (!stopped && document.visibilityState === "visible") timer = window.setTimeout(tick, 1000);
+        if (!stopped && document.visibilityState === "visible") timer = window.setTimeout(tick, prefs.refreshSecs * 1000);
       }
     };
     const visibilityChanged = () => {
@@ -168,7 +176,7 @@ function App() {
       if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", visibilityChanged);
     };
-  }, [monitors]);
+  }, [monitors, prefs.liveScreens, prefs.refreshSecs, showSettings]);
 
   function save(next: Config) {
     setConfig(next);
@@ -180,8 +188,33 @@ function App() {
     setSelected(null);
   }
 
+  function setEnabled(on: boolean) {
+    setConfig({ ...config, enabled: on });
+    invoke("set_enabled", { on });
+  }
+
+  function portalMenu(i: number, at: LogicalPosition) {
+    const off = !!config.links[i]?.disabled;
+    Menu.new({
+      items: [{
+        id: "toggle-portal",
+        text: off ? "Enable portal" : "Disable portal",
+        action: () => save({ ...config, links: config.links.map((l, j) => (j === i ? { ...l, disabled: !off } : l)) }),
+      }],
+    }).then((menu) => menu.popup(at));
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "," && (isMac ? e.metaKey : e.ctrlKey)) {
+        e.preventDefault();
+        setShowSettings((open) => !open);
+        return;
+      }
+      if (showSettings) {
+        if (e.key === "Escape" && !(e.target as Element).closest("input")) setShowSettings(false);
+        return;
+      }
       if (e.key === "Escape") {
         setDrag(null);
         setSelected(null);
@@ -511,18 +544,15 @@ function App() {
               </button>
             </span>
           )}
-          <span className="status-line">{config.links.length === 0 ? "No portals" : `${config.links.length} portal${config.links.length === 1 ? "" : "s"}`} · {monitors.length} display{monitors.length === 1 ? "" : "s"}</span>
-          <label className="toggle-label">
-            <input type="checkbox" className="toggle-input" checked={autostart}
-              onChange={(e) => { const on = e.target.checked; setAutostart(on); invoke("set_autostart", { on }); }} />
+          <label className="toggle-label" title={config.enabled ? "ned is on" : "ned is off"}>
+            <input type="checkbox" className="toggle-input" checked={config.enabled} aria-label="ned on"
+              onChange={(e) => setEnabled(e.target.checked)} />
             <span className="toggle-track" aria-hidden="true"><span /></span>
-            <span>Start at login</span>
           </label>
-          {isMac && !screenCaptureAllowed && (
-            <button className="text-button" onClick={() => invoke<boolean>("request_screen_capture").then(setScreenCaptureAllowed)}>
-              Show screen content
-            </button>
-          )}
+          <button className={`icon-button ${showSettings ? "active" : ""}`} title={`Settings (${isMac ? "⌘," : "Ctrl+,"})`} aria-label="Settings"
+            aria-pressed={showSettings} onClick={() => setShowSettings(!showSettings)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.6 1.6-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.6 1.6-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.6-1.6 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.6-1.6 1.6 1 1.2-.5z" /><circle cx="8" cy="8" r="2.1" /></svg>
+          </button>
         </div>
         {isWindows && <div className="window-controls">
           <button aria-label="Minimize" onClick={() => getCurrentWindow().minimize()}><svg viewBox="0 0 10 10"><path d="M1 5.5h8" /></svg></button>
@@ -538,7 +568,8 @@ function App() {
         </div>
       )}
 
-      <div className="canvas">
+      {showSettings && <Settings />}
+      <div className={`canvas ${config.enabled ? "" : "is-off"}`} hidden={showSettings}>
         {monitors.length > 0 && (
           <svg
             ref={svg}
@@ -549,6 +580,11 @@ function App() {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerLeave={() => !drag && setHover(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              const t = (e.target as Element).closest("[data-link]") as HTMLElement | null;
+              if (t) portalMenu(Number(t.dataset.link), new LogicalPosition(e.clientX, e.clientY));
+            }}
             style={{ cursor: drag?.kind === "monitor" ? "grabbing" : hover ? "crosshair" : "default" }}
           >
             <defs>
@@ -588,11 +624,12 @@ function App() {
               );
             })}
 
+            <g className={config.enabled ? undefined : "ned-off"}>
             {shapes.map((s, i) => {
               if (!s) return null;
               const on = sel === i;
               return (
-                <g key={i} className={fresh === i ? "portal-in" : undefined} onPointerEnter={() => setHoveredLink(i)} onPointerLeave={() => setHoveredLink(null)}>
+                <g key={i} className={[fresh === i && "portal-in", config.links[i].disabled && "portal-disabled"].filter(Boolean).join(" ") || undefined} onPointerEnter={() => setHoveredLink(i)} onPointerLeave={() => setHoveredLink(null)}>
                   <path d={s.centreLine} fill="none" stroke="transparent" strokeWidth={24} vectorEffect="non-scaling-stroke"
                     data-link={i} style={{ cursor: "pointer" }} />
                   <path d={s.centreLine} fill="none" stroke={colours[i]} strokeOpacity={0.18} strokeWidth={12}
@@ -625,6 +662,7 @@ function App() {
                 </g>
               );
             })}
+            </g>
             {hoverBlocked && hover && (() => {
               const [p0, p1] = line(hover)!;
               return <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#f87171" strokeOpacity={0.8} strokeWidth={5}
@@ -655,7 +693,7 @@ function App() {
         <ul className="portal-list">
           {config.links.map((l, i) => (
             <li key={i}
-              className={`portal-chip ${sel === i ? "selected" : ""}`}
+              className={`portal-chip ${sel === i ? "selected" : ""} ${l.disabled ? "is-disabled" : ""}`}
               role="button" tabIndex={0}
               style={{ "--portal": colours[i] } as CSSProperties}
               onClick={() => setSelected(i)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelected(i); }}>
