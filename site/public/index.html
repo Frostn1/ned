@@ -3,121 +3,218 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ned: link any monitor edge to any other</title>
-<meta name="description" content="ned links any monitor edge to any other on Windows and macOS. The cursor leaves one edge and comes out of the linked edge at the same fraction along it.">
-<meta property="og:title" content="ned: link any monitor edge to any other">
-<meta property="og:description" content="ned links any monitor edge to any other on Windows and macOS.">
-<meta property="og:image" content="https://ned-site.aui-svi.workers.dev/img/og.png">
+<title>ned: link any monitor edge to any other edge</title>
+<meta name="description" content="ned links any monitor edge to any other on Windows and macOS. The cursor leaves one edge and comes out of the linked edge, at the same point along it.">
+<meta name="theme-color" content="#f4f4f0">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ned: link any monitor edge to any other edge">
+<meta property="og:description" content="The cursor leaves one edge and comes out of the linked edge, at the same point along it. Windows and macOS, free under GPL-3.0.">
+<meta property="og:image" content="https://ned-site.aui-svi.workers.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ned: link any monitor edge to any other edge. Two monitors joined by a portal.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<style>
-@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/inter-latin-400-normal.woff2") format("woff2")}
-@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/inter-latin-500-normal.woff2") format("woff2")}
-@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url("/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2")}
-:root{--bg:#0f0f11;--text:#ededed;--muted:#b0b0b4;--subtle:#86868b;--faint:#5b5b60;--line:#2b2b30;--panel:#16161a;--blue:#38bdf8}
-*{box-sizing:border-box;margin:0;padding:0}
-html{background:var(--bg);color:var(--text);scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
-body{font:400 16px/1.65 Inter,system-ui,sans-serif}
-a{color:inherit;text-decoration:none}
-a:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
-code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:500}
-code{border-radius:4px;background:#1b1b1f;color:#d6d6da;font-size:.88em;padding:2px 5px;overflow-wrap:anywhere}
-nav{align-items:center;color:var(--subtle);display:flex;font-size:15px;gap:26px;margin:0 auto;max-width:880px;padding:26px 24px}
-nav .brand{color:var(--text);font-size:17px;font-weight:500;margin-right:auto}
-nav a:hover{color:var(--text)}
-.hero{padding:44px 24px 0}
-.window{background:#0a0a0a;border:1px solid var(--line);border-radius:10px;margin:0 auto;max-width:880px;overflow:hidden}
-.window img{display:block;height:auto;width:100%}
-.intro{color:var(--muted);font-size:17px;margin:30px auto 0;max-width:64ch;padding:0 24px;text-align:center}
-.actions{display:flex;gap:16px;justify-content:center;margin-top:28px}
-.button{border:1px solid #3a3a40;border-radius:6px;font-weight:500;padding:10px 18px;text-align:center;width:180px}
-.button.primary{border-color:var(--blue)}
-.button:hover{border-color:var(--subtle);color:#fff}
-.button.primary:hover{background:#131b20;border-color:#7dd3fc}
-.doc{margin:0 auto;max-width:680px;padding:150px 24px 40px}
-.doc h2{font-size:24px;font-weight:500;letter-spacing:-.01em;margin-bottom:18px}
-.doc h2:not(:first-child){margin-top:64px}
-.doc p{color:var(--muted);margin-top:14px}
-.doc strong{color:var(--text);font-weight:500}
-.doc figure{margin:34px 0 8px}
-.doc figure img{border-radius:8px;display:block;height:auto;width:100%}
-.doc figcaption{color:var(--subtle);font-size:14px;margin-top:10px}
-.doc ul{color:var(--muted);margin-top:12px;padding-left:20px}
-.doc li{margin-top:8px}
-.doc li::marker{color:var(--faint)}
-.downloads{display:flex;gap:12px;margin-top:24px}
-.downloads .button{width:auto}
-pre{background:var(--panel);border-radius:8px;color:#d6d6da;font-size:13.5px;line-height:1.75;margin-top:18px;max-width:100%;overflow-x:auto;padding:16px 18px;white-space:pre}
-pre .comment{color:var(--faint)}
-footer{color:var(--faint);display:flex;font-size:14px;justify-content:space-between;margin:0 auto;max-width:680px;padding:60px 24px 70px}
-footer div{display:flex;gap:20px}
-footer a:hover{color:var(--muted)}
-@media(max-width:700px){
-  nav{padding:20px}
-  nav a:not(.brand):not(:last-child){display:none}
-  .hero{padding:16px 14px 0}
-  .intro{font-size:16px}
-  .actions,.downloads{align-items:center;flex-direction:column;gap:10px}
-  .downloads .button{width:100%}
-  .doc{padding:100px 20px 20px}
-  footer{flex-direction:column;gap:12px}
-}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
+<link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-tight-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/jetbrains-mono-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
 </head>
 <body>
-<nav aria-label="Main navigation">
-  <a class="brand" href="#top">ned</a>
-  <a href="#how">How it works</a>
-  <a href="#install">Download</a>
-  <a href="https://github.com/Frostn1/ned">GitHub</a>
-</nav>
-<main id="top">
-  <section class="hero" aria-labelledby="intro">
-    <div class="window">
-      <img src="/img/window.png" width="1100" height="720" alt="The ned app window showing monitors and their portal connections.">
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="navwrap">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#top" aria-label="ned, top of page">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#141519"/><rect x="3.05" y="5.3" width="12.39" height="8.45" rx="1.41" fill="#23252b" stroke="#eceef2" stroke-width="2.39"/><rect x="16.56" y="18.25" width="12.39" height="8.45" rx="1.41" fill="#23252b" stroke="#eceef2" stroke-width="2.39"/><path d="M15.44 9.52C20.51 9.52 22.76 12.06 22.76 18.25" fill="none" stroke="#38bdf8" stroke-width="2.96" stroke-linecap="round"/></svg>
+      ned
+    </a>
+    <div class="nl">
+      <a href="#mapping">How it works</a>
+      <a href="#examples">Examples</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/Frostn1/ned">GitHub</a>
+      <a href="https://github.com/Frostn1/ned/releases">Releases</a>
     </div>
-    <p class="intro" id="intro">ned links any monitor edge to any other edge on Windows and macOS, so leaving one edge comes out of the linked one at the same fraction along it.</p>
-    <div class="actions"><a class="button primary" href="#install">Download</a><a class="button" href="#how">Documentation</a></div>
-  </section>
-  <article class="doc">
-    <h2 id="how">How it works</h2>
-    <p>A portal links two monitor edges. The cursor keeps the same fractional position when it crosses. Leave 25% of the way along one edge and arrive 25% of the way along the other. This works for edges with different lengths and for horizontal to vertical links.</p>
-    <p>Several portals can share an edge, but they cannot overlap. An overlapping drop is refused with a message.</p>
+    <a class="nb" href="#download">Download</a>
+  </nav>
+</div>
+
+<main id="main">
+<header class="hero" id="top">
+  <h1>Link any monitor edge to any other edge</h1>
+  <p class="sub">The cursor leaves one edge and comes out of the linked one, at the same point along it. Screens can be any size, anywhere, on Windows and macOS.</p>
+  <a class="dl" href="https://github.com/Frostn1/ned/releases/latest"><b aria-hidden="true"></b>Download ned 0.3.0</a>
+  <p class="meta">Windows and macOS<br>Free, GPL-3.0</p>
+</header>
+
+<section class="stage" aria-label="The ned app">
+  <div class="desk">
+    <div class="win">
+      <div class="panel" id="p-canvas" role="tabpanel" aria-labelledby="t-canvas">
+        <img src="/img/tab-canvas.png" width="1100" height="720" alt="The ned window on Windows: two 2560 by 1440 monitors drawn to scale. One portal wraps the right edge of one monitor round to the left edge of the other, another joins the two top edges, and both are listed in the bar at the bottom.">
+      </div>
+      <div class="panel" id="p-tray" role="tabpanel" aria-labelledby="t-tray" hidden>
+        <img src="/img/tab-tray.png" width="1100" height="720" loading="lazy" alt="The ned tray menu: Open ned, Pause, Start at login and Quit.">
+      </div>
+      <div class="panel" id="p-settings" role="tabpanel" aria-labelledby="t-settings" hidden>
+        <img src="/img/tab-settings.png" width="1100" height="720" loading="lazy" alt="ned's settings: Start at login, and on macOS the Accessibility and Screen Recording permissions.">
+      </div>
+    </div>
+  </div>
+
+  <div class="seg" role="tablist" aria-label="Window content">
+    <span class="pill" aria-hidden="true"></span>
+    <button type="button" role="tab" id="t-canvas" aria-controls="p-canvas" aria-selected="true">Canvas</button>
+    <button type="button" role="tab" id="t-tray" aria-controls="p-tray" aria-selected="false" tabindex="-1">Tray</button>
+    <button type="button" role="tab" id="t-settings" aria-controls="p-settings" aria-selected="false" tabindex="-1">Settings</button>
+  </div>
+  <p class="cap" data-for="p-canvas"><b>Your monitors, drawn to scale.</b> Drag from one edge onto another to make a portal. Here one wraps the right edge round to the left, another joins the two top edges. The real window on Windows.</p>
+  <p class="cap" data-for="p-tray" hidden><b>Closing the window keeps ned running.</b> The tray icon on Windows, or the menu bar icon on macOS, has Open ned, Pause, Start at login and Quit.</p>
+  <p class="cap" data-for="p-settings" hidden><b>Start at login is one switch in the header.</b> On macOS, ned asks for Accessibility access on first run, and for Screen Recording only if you choose to show screen content.</p>
+</section>
+
+<section class="ev rv" id="mapping" aria-labelledby="map-h">
+  <div>
+    <h2 id="map-h">How a portal maps the cursor. <span>Same fraction along each edge.</span></h2>
+    <p class="body">Leave 25% of the way along one edge and you arrive 25% of the way along the other, even when the edges are different lengths or one is horizontal and the other vertical. ned moves the cursor, swallows the original move and puts it 4 px inside the target edge, so arriving never counts as leaving. Every link works both ways.</p>
+    <a class="lnk" href="https://github.com/Frostn1/ned#how-it-works">Read how it works</a>
+  </div>
+  <figure class="map">
+    <svg id="mapsvg" viewBox="0 0 560 330" role="slider" tabindex="0" aria-label="Position along the linked edge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25" aria-valuetext="25% along both edges">
+      <rect class="mon" x="20" y="96" width="260" height="146" rx="10"/>
+      <rect class="mon" x="372" y="20" width="150" height="266" rx="10"/>
+      <text class="mlab" x="38" y="208"><tspan>Display 1</tspan><tspan x="38" dy="1.5em">2560 × 1440</tspan></text>
+      <text class="mlab" x="506" y="48" text-anchor="end"><tspan>Display 2</tspan><tspan x="506" dy="1.5em">1080 × 1920</tspan></text>
+      <path class="edge" d="M280 106V232"/>
+      <path class="edge" d="M372 30V276"/>
+      <line id="mjump" class="jump" x1="280" y1="137.5" x2="372" y2="91.5"/>
+      <circle id="mdotA" class="mdot" cx="280" cy="137.5" r="6"/>
+      <circle id="mdotB" class="mdot" cx="372" cy="91.5" r="6"/>
+      <text id="mpctA" class="mpct" x="266" y="142" text-anchor="end">25%</text>
+      <text id="mpctB" class="mpct" x="386" y="96">25%</text>
+    </svg>
+    <figcaption><span id="mread">Leaves Display 1 25% down its right edge, arrives 25% down Display 2's left edge.</span> Hover or drag along either edge.</figcaption>
+    <dl class="plat">
+      <div><dt>Windows</dt><dd>WH_MOUSE_LL hook, SetCursorPos, per-monitor DPI v2 pixels</dd></div>
+      <div><dt>macOS</dt><dd>CGEventTap, CGWarpMouseCursorPosition, global point space</dd></div>
+    </dl>
+  </figure>
+</section>
+
+<section class="ex rv" id="examples" aria-labelledby="ex-h">
+  <h2 id="ex-h">Four ways to link edges</h2>
+  <div class="exg">
     <figure>
-      <img src="/img/how-it-works.png" width="2000" height="2280" loading="lazy" alt="Two displays with linked edges and cursor positions mapped halfway along them.">
-      <figcaption>The cursor keeps its position as a fraction of each linked edge.</figcaption>
+      <svg viewBox="0 0 240 150" aria-hidden="true">
+        <rect class="cv" width="240" height="150" rx="10"/>
+        <rect class="sm" x="40" y="46" width="78" height="46" rx="4"/>
+        <rect class="sm" x="122" y="46" width="78" height="46" rx="4"/>
+        <path class="se" d="M40 50V88M200 50V88"/>
+        <path class="sl" d="M40 69H30Q24 69 24 75V108Q24 114 30 114H210Q216 114 216 108V75Q216 69 210 69H200"/>
+      </svg>
+      <figcaption><b>Wrap around.</b> Keep going right and you come back on the left.</figcaption>
     </figure>
-    <p>Each display in the window shows its live screen content. On macOS this starts after Screen Recording is allowed. Until then, the display shows its wallpaper.</p>
-    <p>Portals are remembered for each monitor setup. Unplug a display and its portals go inactive. Plug it back in and they return. A change to resolution, scaling, or arrangement re-lays out the live view.</p>
-    <h2>Under the window</h2>
-    <p>On Windows, a <code>WH_MOUSE_LL</code> hook runs on its own thread. A linked crossing calls <code>SetCursorPos</code>. Per-monitor DPI v2 keeps all positions in physical pixels.</p>
-    <p>On macOS, a <code>CGEventTap</code> watches movement and <code>CGWarpMouseCursorPosition</code> moves the cursor. Accessibility permission is needed on the first run.</p>
-    <p>ned runs in the tray on Windows and the menu bar on macOS. Closing the window keeps it running. <strong>Quit</strong> and <strong>Pause</strong> are in the tray menu. Starting at login is optional.</p>
-    <h2 id="install">Download</h2>
-    <p>ned is free software under GPL-3.0. The Windows installer and <code>ned.exe</code> are signed with Azure Artifact Signing. The Mac build is not signed or notarized yet. Right-click the app and choose <strong>Open</strong> the first time.</p>
-    <div class="downloads">
-      <a class="button primary" href="https://github.com/Frostn1/ned/releases/latest/download/ned-windows-x64-setup.exe">Download Windows</a>
-      <a class="button" href="https://github.com/Frostn1/ned/releases/latest/download/ned-macos-universal.dmg">Download macOS</a>
-    </div>
-    <h2>Build from source</h2>
-<pre><span class="comment"># clone and run ned</span>
-git clone https://github.com/Frostn1/ned
-cd ned
-bun install
-bun run tauri dev</pre>
-    <h2>Links file</h2>
-    <p>Windows stores links in <code>%APPDATA%\com.ned.app\links.json</code>.</p>
-    <p>macOS stores links in <code>~/Library/Application Support/com.ned.app/links.json</code>.</p>
-    <h2>Current limits</h2>
-    <ul>
-      <li>The Mac build is unsigned.</li>
-      <li>The Mac teleport has passed its CI build, unit tests, and start-up check. It has not been tested on Mac hardware yet.</li>
-      <li>Moving displays in the ned window does not change the operating system display arrangement.</li>
-    </ul>
-  </article>
+    <figure>
+      <svg viewBox="0 0 240 150" aria-hidden="true">
+        <rect class="cv" width="240" height="150" rx="10"/>
+        <rect class="sm" x="26" y="34" width="76" height="44" rx="4"/>
+        <rect class="sm" x="140" y="78" width="76" height="44" rx="4"/>
+        <path class="se" d="M102 38V74M140 82V118"/>
+        <path class="sl" d="M102 56C124 56 118 100 140 100"/>
+      </svg>
+      <figcaption><b>Screens that don't touch.</b> Jump across a gap without crossing a third screen.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 240 150" aria-hidden="true">
+        <rect class="cv" width="240" height="150" rx="10"/>
+        <rect class="sm" x="24" y="68" width="92" height="52" rx="4"/>
+        <rect class="sm" x="146" y="30" width="50" height="90" rx="4"/>
+        <path class="se" d="M28 68H112M196 34V116"/>
+        <path class="sl" d="M70 68V30Q70 18 82 18H200Q212 18 212 30V63Q212 75 200 75H196"/>
+      </svg>
+      <figcaption><b>Top to side.</b> The middle of a top edge comes out halfway down a side.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 240 150" aria-hidden="true">
+        <rect class="cv" width="240" height="150" rx="10"/>
+        <rect class="sm" x="24" y="36" width="96" height="80" rx="4"/>
+        <rect class="sm" x="156" y="58" width="60" height="40" rx="4"/>
+        <path class="se" d="M120 46V72M156 62V94"/>
+        <path class="sl" d="M120 59C140 59 136 78 156 78"/>
+      </svg>
+      <figcaption><b>Part of an edge.</b> The rest of the edge stays a wall, or takes another portal.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="rows" aria-label="More about ned">
+  <div class="row rv">
+    <h2>Remembers your setups</h2>
+    <p>Portals are saved against each monitor's device path on Windows or display UUID on macOS, so renumbered displays keep them. Unplug a screen and its portals go inactive. Plug it back in and they work again. A change of resolution, scaling or arrangement re-lays out the window at once.</p>
+  </div>
+  <div class="row rv">
+    <h2>Lives in your tray</h2>
+    <p>Close the window and ned keeps running in the tray or menu bar, with Open ned, Pause, Start at login and Quit. Pause and your portals are saved in one links.json file in your app data folder.</p>
+  </div>
+</section>
+
+<section class="inst rv" id="download" aria-labelledby="dl-h">
+  <h2 id="dl-h">Download ned</h2>
+  <p>Version 0.3.0. Both builds are on the latest GitHub release.</p>
+  <div class="cmds">
+    <a class="c" href="https://github.com/Frostn1/ned/releases/latest"><span class="k">Windows installer</span><span class="what">signed .exe, x64</span></a>
+    <a class="c" href="https://github.com/Frostn1/ned/releases/latest"><span class="k">macOS .dmg</span><span class="what">universal, Apple silicon and Intel</span></a>
+  </div>
+  <p class="next">The Mac build is not signed yet, so the first time, right-click ned in Applications and choose Open.</p>
+
+  <h3>Build from source</h3>
+  <div class="cmds">
+    <button class="c copy" type="button" data-copy="git clone https://github.com/Frostn1/ned" aria-label="Copy the command git clone https://github.com/Frostn1/ned"><code>git clone https://github.com/Frostn1/ned</code><span class="what">get the source</span><span class="done" aria-hidden="true">Copied</span></button>
+    <button class="c copy" type="button" data-copy="bun install" aria-label="Copy the command bun install"><code>bun install</code><span class="what">install the frontend packages</span><span class="done" aria-hidden="true">Copied</span></button>
+    <button class="c copy" type="button" data-copy="bun run tauri build" aria-label="Copy the command bun run tauri build"><code>bun run tauri build</code><span class="what">build the app for this machine</span><span class="done" aria-hidden="true">Copied</span></button>
+  </div>
+  <p class="next">Needs Bun and a Rust toolchain. <a href="https://github.com/Frostn1/ned#develop">Develop in the README</a></p>
+</section>
+
+<section class="faq rv" id="faq" aria-labelledby="faq-h">
+  <h2 id="faq-h">Questions</h2>
+  <details>
+    <summary>Does it get in the way of games?</summary>
+    <p>ned only moves the cursor when it crosses a linked edge. A game that holds the cursor inside its own window never lets it reach an edge, so nothing happens. For a game in a window, choose Pause in the tray while you play.</p>
+  </details>
+  <details>
+    <summary>Does it need administrator rights?</summary>
+    <p>No. The Windows installer installs for your user only, and ned runs as you. On macOS, ned needs no admin password, only the permissions below.</p>
+  </details>
+  <details>
+    <summary>What does it ask for on a Mac?</summary>
+    <p>Accessibility access, which it asks for on first run. Turn it on in System Settings, Privacy and Security, Accessibility. Screen Recording is optional and only asked for when you click Show screen content, so the canvas can show what is on each display.</p>
+  </details>
+  <details>
+    <summary>How do I uninstall it?</summary>
+    <p>On Windows, uninstall ned from Settings, Apps, Installed apps. On macOS, choose Quit from the menu bar icon and drag ned from Applications to the Trash. Your portals stay in links.json under com.ned.app in your app data folder until you delete it.</p>
+  </details>
+  <details>
+    <summary>Is it free?</summary>
+    <p>Yes. ned is free and open source under GPL-3.0, and the source is on GitHub.</p>
+  </details>
+</section>
 </main>
-<footer><span>ned, GPL-3.0</span><div><a href="https://github.com/Frostn1/ned#readme">Docs</a><a href="https://github.com/Frostn1/ned">GitHub</a><a href="https://github.com/Frostn1/ned/releases">Releases</a></div></footer>
+
+<footer>
+  <div>
+    <span>ned 0.3.0, <a href="https://github.com/Frostn1/ned/blob/main/LICENSE">GPL-3.0</a></span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Frostn1/ned">GitHub</a>
+      <a href="https://github.com/Frostn1/ned/releases">Releases</a>
+      <a href="https://github.com/Frostn1/ned/commits/main">Changelog</a>
+    </nav>
+  </div>
+</footer>
+<p class="sr" aria-live="polite" id="announce"></p>
 </body>
 </html>
