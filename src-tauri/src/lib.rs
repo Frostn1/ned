@@ -7,7 +7,7 @@ mod platform;
 use crate::{db::Config, monitor::Monitor};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
-use std::{io::Cursor, path::PathBuf, sync::atomic::Ordering};
+use std::{collections::HashSet, io::Cursor, path::PathBuf, sync::atomic::Ordering};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -22,7 +22,7 @@ struct Snapshot {
 }
 
 struct TrayItems {
-    teleport: CheckMenuItem<tauri::Wry>,
+    pause: CheckMenuItem<tauri::Wry>,
     autostart: CheckMenuItem<tauri::Wry>,
 }
 
@@ -33,10 +33,20 @@ fn config_path(app: &AppHandle) -> PathBuf {
         .join("links.json")
 }
 
-fn current(app: &AppHandle) -> Snapshot {
+fn stored(app: &AppHandle) -> Snapshot {
     let monitors = platform::list_monitors();
     let config = db::read(&config_path(app), &monitors);
     Snapshot { monitors, config }
+}
+
+fn active(mut snapshot: Snapshot) -> Snapshot {
+    let connected = snapshot
+        .monitors
+        .iter()
+        .map(|monitor| monitor.id.clone())
+        .collect();
+    snapshot.config.links = db::active_links(&snapshot.config.links, &connected);
+    snapshot
 }
 
 fn apply(snapshot: &Snapshot) {
@@ -55,23 +65,27 @@ fn show(app: &AppHandle) {
 
 #[tauri::command]
 fn load(app: AppHandle) -> Snapshot {
-    let snapshot = current(&app);
-    apply(&snapshot);
+    let stored = stored(&app);
+    apply(&stored);
     if let Some(items) = app.try_state::<TrayItems>() {
-        let _ = items.teleport.set_checked(snapshot.config.enabled);
+        let _ = items.pause.set_checked(!stored.config.enabled);
     }
-    snapshot
+    active(stored)
 }
 
 #[tauri::command]
 fn save(app: AppHandle, config: Config) -> Result<(), String> {
-    let snapshot = Snapshot {
-        monitors: platform::list_monitors(),
-        config,
-    };
+    let mut snapshot = stored(&app);
+    let connected: HashSet<_> = snapshot
+        .monitors
+        .iter()
+        .map(|monitor| monitor.id.clone())
+        .collect();
+    snapshot.config.enabled = config.enabled;
+    snapshot.config.links = db::merge_links(&snapshot.config.links, &config.links, &connected);
     apply(&snapshot);
     if let Some(items) = app.try_state::<TrayItems>() {
-        let _ = items.teleport.set_checked(snapshot.config.enabled);
+        let _ = items.pause.set_checked(!snapshot.config.enabled);
     }
     db::write(&config_path(&app), &snapshot.config).map_err(|e| e.to_string())
 }
@@ -84,6 +98,26 @@ fn permission() -> bool {
 #[tauri::command]
 fn request_permission() -> bool {
     platform::request_permission()
+}
+
+#[tauri::command]
+fn screen_capture_allowed() -> bool {
+    platform::screen_capture_allowed()
+}
+
+#[tauri::command]
+fn request_screen_capture() -> bool {
+    platform::request_screen_capture()
+}
+
+#[tauri::command]
+fn capture(id: String) -> Option<String> {
+    let image = platform::capture(&id)?;
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 70)
+        .encode_image(&image)
+        .ok()?;
+    Some(format!("data:image/jpeg;base64,{}", STANDARD.encode(jpeg)))
 }
 
 #[tauri::command]
@@ -134,21 +168,24 @@ pub fn run() {
             save,
             permission,
             request_permission,
+            screen_capture_allowed,
+            request_screen_capture,
+            capture,
             get_autostart,
             set_autostart,
             wallpaper
         ])
         .setup(|app| {
-            let snapshot = current(app.handle());
+            let snapshot = stored(app.handle());
             apply(&snapshot);
             platform::start(app.handle().clone());
             let open = MenuItem::with_id(app, "open", "Open ned", true, None::<&str>)?;
-            let teleport = CheckMenuItem::with_id(
+            let pause = CheckMenuItem::with_id(
                 app,
-                "teleport",
-                "Teleport on",
+                "pause",
+                "Pause ned",
                 true,
-                snapshot.config.enabled,
+                !snapshot.config.enabled,
                 None::<&str>,
             )?;
             let autostart = CheckMenuItem::with_id(
@@ -160,9 +197,9 @@ pub fn run() {
                 None::<&str>,
             )?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &teleport, &autostart, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &pause, &autostart, &quit])?;
             app.manage(TrayItems {
-                teleport: teleport.clone(),
+                pause: pause.clone(),
                 autostart: autostart.clone(),
             });
             TrayIconBuilder::new()
@@ -183,13 +220,13 @@ pub fn run() {
                 })
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show(app),
-                    "teleport" => {
-                        let mut snapshot = current(app);
+                    "pause" => {
+                        let mut snapshot = stored(app);
                         snapshot.config.enabled = !snapshot.config.enabled;
                         apply(&snapshot);
                         let _ = db::write(&config_path(app), &snapshot.config);
                         if let Some(items) = app.try_state::<TrayItems>() {
-                            let _ = items.teleport.set_checked(snapshot.config.enabled);
+                            let _ = items.pause.set_checked(!snapshot.config.enabled);
                         }
                         let _ = app.emit("config-changed", ());
                     }

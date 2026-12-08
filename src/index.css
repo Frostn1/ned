@@ -45,5 +45,5 @@ kbd { padding: 2px 5px; border: 1px solid rgba(255,255,255,.08); border-radius: 
 @keyframes portal-in { from { opacity: 0; } to { opacity: 1; } }
 .portal-in { animation: portal-in 0.35s ease-out; }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } .flow, .portal-in { animation: none; } .portal-cursor { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } .flow, .portal-in { animation: none; } }
 @media (max-width: 900px) { .key-hints span:first-child { display: none; } }

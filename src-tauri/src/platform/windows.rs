@@ -6,8 +6,8 @@ use std::{
 use tauri::{AppHandle, Emitter};
 use winapi::{
     shared::{
-        minwindef::{BOOL, LPARAM, LRESULT, TRUE, WPARAM},
-        windef::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, HDC, HMONITOR, LPRECT, POINT},
+        minwindef::{BOOL, DWORD, LPARAM, LRESULT, TRUE, UINT, WPARAM},
+        windef::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, HDC, HMONITOR, HWND, LPRECT, POINT},
     },
     um::{
         combaseapi::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL},
@@ -15,15 +15,21 @@ use winapi::{
         objbase::COINIT_APARTMENTTHREADED,
         shobjidl_core::{CLSID_DesktopWallpaper, IDesktopWallpaper},
         wingdi::{
-            DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
-            DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
-            DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
+            CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits,
+            SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+            DIB_RGB_COLORS, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+            DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_PATH_INFO,
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME, DISPLAYCONFIG_TARGET_DEVICE_NAME, HALFTONE,
+            QDC_ONLY_ACTIVE_PATHS, SRCCOPY,
         },
         winuser::{
-            CallNextHookEx, EnumDisplayMonitors, GetCursorPos, GetMessageW, GetMonitorInfoW,
-            SetCursorPos, SetThreadDpiAwarenessContext, SetTimer, SetWindowsHookExW,
-            SystemParametersInfoW, HC_ACTION, MONITORINFOEXW, MSG, MSLLHOOKSTRUCT,
-            SPI_GETDESKWALLPAPER, WH_MOUSE_LL, WM_MOUSEMOVE, WM_TIMER,
+            CallNextHookEx, CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumDisplayMonitors,
+            GetCursorPos, GetDC, GetMessageW, GetMonitorInfoW, GetWindowLongPtrW, KillTimer,
+            RegisterClassW, ReleaseDC, SetCursorPos, SetThreadDpiAwarenessContext, SetTimer,
+            SetWindowLongPtrW, SetWindowsHookExW, SystemParametersInfoW, TranslateMessage,
+            CREATESTRUCTW, GWLP_USERDATA, HC_ACTION, MONITORINFOEXW, MSG, MSLLHOOKSTRUCT,
+            SPI_GETDESKWALLPAPER, WH_MOUSE_LL, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_MOUSEMOVE,
+            WM_NCCREATE, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW,
         },
     },
 };
@@ -197,6 +203,84 @@ pub(crate) fn wallpaper(id: &str) -> Option<PathBuf> {
     None
 }
 
+pub(crate) fn capture(id: &str) -> Option<image::DynamicImage> {
+    let monitor = list_monitors()
+        .into_iter()
+        .find(|monitor| monitor.id == id)?;
+    let width = 480u32;
+    let height =
+        ((monitor.height as f64 * width as f64 / monitor.width as f64).round() as u32).max(1);
+    unsafe {
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let screen = GetDC(ptr::null_mut());
+        if screen.is_null() {
+            return None;
+        }
+        let memory = CreateCompatibleDC(screen);
+        let bitmap = CreateCompatibleBitmap(screen, width as i32, height as i32);
+        if memory.is_null() || bitmap.is_null() {
+            if !bitmap.is_null() {
+                DeleteObject(bitmap.cast());
+            }
+            if !memory.is_null() {
+                DeleteDC(memory);
+            }
+            ReleaseDC(ptr::null_mut(), screen);
+            return None;
+        }
+        let old = SelectObject(memory, bitmap.cast());
+        SetStretchBltMode(memory, HALFTONE);
+        let copied = StretchBlt(
+            memory,
+            0,
+            0,
+            width as i32,
+            height as i32,
+            screen,
+            monitor.border.left,
+            monitor.border.top,
+            monitor.width,
+            monitor.height,
+            SRCCOPY,
+        );
+        let mut info: BITMAPINFO = mem::zeroed();
+        info.bmiHeader = BITMAPINFOHEADER {
+            biSize: mem::size_of::<BITMAPINFOHEADER>() as DWORD,
+            biWidth: width as i32,
+            biHeight: -(height as i32),
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            ..mem::zeroed()
+        };
+        let mut pixels = vec![0u8; width as usize * height as usize * 4];
+        SelectObject(memory, old);
+        let lines = if copied == TRUE {
+            GetDIBits(
+                memory,
+                bitmap,
+                0,
+                height,
+                pixels.as_mut_ptr().cast(),
+                &mut info,
+                DIB_RGB_COLORS,
+            )
+        } else {
+            0
+        };
+        DeleteObject(bitmap.cast());
+        DeleteDC(memory);
+        ReleaseDC(ptr::null_mut(), screen);
+        if lines != height as i32 {
+            return None;
+        }
+        for pixel in pixels.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+        image::RgbaImage::from_raw(width, height, pixels).map(image::DynamicImage::ImageRgba8)
+    }
+}
+
 unsafe extern "system" fn on_mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION && wparam == WM_MOUSEMOVE as WPARAM && ENABLED.load(Ordering::Relaxed) {
         let to = (*(lparam as *const MSLLHOOKSTRUCT)).pt;
@@ -238,27 +322,89 @@ fn start_hook(app: Option<AppHandle>) {
             "SetWindowsHookExW failed: {}",
             std::io::Error::last_os_error()
         );
-        SetTimer(ptr::null_mut(), 1, 2000, None);
+        let class_name: Vec<u16> = "ned-display-watcher\0".encode_utf16().collect();
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(display_window_proc),
+            hInstance: GetModuleHandleW(ptr::null()),
+            lpszClassName: class_name.as_ptr(),
+            ..mem::zeroed()
+        };
+        RegisterClassW(&class);
+        let app_ptr = app
+            .map(|app| Box::into_raw(Box::new(app)))
+            .unwrap_or(ptr::null_mut());
+        let window = CreateWindowExW(
+            0,
+            class_name.as_ptr(),
+            class_name.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            class.hInstance,
+            app_ptr.cast(),
+        );
+        assert!(
+            !window.is_null(),
+            "CreateWindowExW failed: {}",
+            std::io::Error::last_os_error()
+        );
         let mut msg: MSG = mem::zeroed();
         while GetMessageW(&mut msg, ptr::null_mut(), 0, 0) > 0 {
-            if msg.message == WM_TIMER {
-                let monitors = list_monitors();
-                let mut state = STATE.write().unwrap();
-                if state.0 != monitors {
-                    state.0 = monitors;
-                    if let Some(app) = &app {
-                        let _ = app.emit("monitors-changed", ());
-                    }
-                }
-            }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
         }
     });
+}
+
+unsafe extern "system" fn display_window_proc(
+    window: HWND,
+    message: UINT,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if message == WM_NCCREATE {
+        let create = &*(lparam as *const CREATESTRUCTW);
+        SetWindowLongPtrW(window, GWLP_USERDATA, create.lpCreateParams as isize);
+    }
+    if message == WM_DISPLAYCHANGE
+        || message == WM_SETTINGCHANGE
+        || message == WM_DPICHANGED
+        || message == WM_TIMER
+    {
+        if message == WM_TIMER {
+            KillTimer(window, 1);
+        }
+        let monitors = list_monitors();
+        let mut state = STATE.write().unwrap();
+        if state.0 != monitors {
+            state.0 = monitors;
+            let app_ptr = GetWindowLongPtrW(window, GWLP_USERDATA) as *const AppHandle;
+            if !app_ptr.is_null() {
+                let _ = (*app_ptr).emit("monitors-changed", ());
+            }
+        }
+        if message != WM_TIMER {
+            SetTimer(window, 1, 500, None);
+        }
+        return 0;
+    }
+    DefWindowProcW(window, message, wparam, lparam)
 }
 
 pub(crate) fn permission() -> bool {
     true
 }
 pub(crate) fn request_permission() -> bool {
+    true
+}
+pub(crate) fn screen_capture_allowed() -> bool {
+    true
+}
+pub(crate) fn request_screen_capture() -> bool {
     true
 }
 
@@ -268,6 +414,21 @@ mod tests {
     use crate::edges::{Edge, Link, Side};
     use std::time::Duration;
     use winapi::um::winuser::{SendInput, INPUT, INPUT_MOUSE, MOUSEEVENTF_MOVE};
+
+    #[test]
+    #[ignore = "needs the visible desktop"]
+    fn capture_grabs_each_monitor() {
+        for monitor in list_monitors() {
+            let image = capture(&monitor.id).expect("capture failed").to_luma8();
+            assert_eq!(image.width(), 480);
+            let first = image.as_raw()[0];
+            assert!(
+                image.as_raw().iter().any(|&p| p != first),
+                "{} came back blank",
+                monitor.name
+            );
+        }
+    }
 
     struct RestoreCursor(POINT);
     impl Drop for RestoreCursor {

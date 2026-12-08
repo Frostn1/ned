@@ -96,6 +96,8 @@ function App() {
   const [fresh, setFresh] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [wallpapers, setWallpapers] = useState<Record<string, string | null>>({});
+  const [captures, setCaptures] = useState<Record<string, string | null>>({});
+  const [screenCaptureAllowed, setScreenCaptureAllowed] = useState(true);
   const [hoveredLink, setHoveredLink] = useState<number | null>(null);
   const [permission, setPermission] = useState<boolean | null>(null);
   const [autostart, setAutostart] = useState(false);
@@ -116,6 +118,7 @@ function App() {
     reload();
     invoke<boolean>("get_autostart").then(setAutostart);
     invoke<boolean>("permission").then(setPermission);
+    invoke<boolean>("screen_capture_allowed").then(setScreenCaptureAllowed);
     const unlisten = Promise.all([listen("monitors-changed", reload), listen("config-changed", reload)]);
     return () => { unlisten.then((stops) => stops.forEach((stop) => stop())); };
   }, []);
@@ -125,6 +128,34 @@ function App() {
     const timer = window.setInterval(() => invoke<boolean>("permission").then(setPermission), 2000);
     return () => window.clearInterval(timer);
   }, [permission]);
+
+  useEffect(() => {
+    let stopped = false;
+    let running = false;
+    let timer: number | undefined;
+    const tick = async () => {
+      if (stopped || running || document.visibilityState !== "visible") return;
+      running = true;
+      try {
+        const entries = await Promise.all(monitors.map((m) => invoke<string | null>("capture", { id: m.id }).then((value) => [m.id, value] as const)));
+        if (!stopped) setCaptures(Object.fromEntries(entries));
+      } finally {
+        running = false;
+        if (!stopped && document.visibilityState === "visible") timer = window.setTimeout(tick, 1000);
+      }
+    };
+    const visibilityChanged = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", visibilityChanged);
+    tick();
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
+  }, [monitors]);
 
   function save(next: Config) {
     setConfig(next);
@@ -465,16 +496,11 @@ function App() {
               </button>
             </span>
           )}
-          <label className="toggle-label">
-            <input
-              type="checkbox"
-              className="toggle-input"
-              checked={config.enabled}
-              onChange={(e) => save({ ...config, enabled: e.target.checked })}
-            />
-            <span className="toggle-track" aria-hidden="true"><span /></span>
-            <span>Teleport {config.enabled ? "on" : "off"}</span>
-          </label>
+          {!screenCaptureAllowed && (
+            <button className="text-button" onClick={() => invoke<boolean>("request_screen_capture").then(setScreenCaptureAllowed)}>
+              Show screen content
+            </button>
+          )}
           <label className="toggle-label">
             <input type="checkbox" className="toggle-input" checked={autostart}
               onChange={(e) => { const on = e.target.checked; setAutostart(on); invoke("set_autostart", { on }); }} />
@@ -518,8 +544,8 @@ function App() {
                   <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="#050506" stroke="#050506" strokeWidth={6} vectorEffect="non-scaling-stroke" />
                   <g clipPath={`url(#screen-${monitorIndex})`}>
                     <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="url(#monitor-fill)" />
-                    {wallpapers[m.id] && <image href={wallpapers[m.id]!} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid slice" />}
-                    {wallpapers[m.id] && <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="#0a0a0b" fillOpacity={0.45} />}
+                    {(captures[m.id] || wallpapers[m.id]) && <image href={(captures[m.id] || wallpapers[m.id])!} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="xMidYMid slice" />}
+                    {(captures[m.id] || wallpapers[m.id]) && <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="#0a0a0b" fillOpacity={captures[m.id] ? 0.3 : 0.45} />}
                     <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="none" stroke="rgba(0,0,0,.28)" strokeWidth={W(8)} />
                   </g>
                   <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
@@ -553,10 +579,6 @@ function App() {
                     strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                   <path d={s.centreLine} fill="none" stroke={colours[i]} strokeWidth={5} pathLength={100} strokeDasharray="2.5 95 2.5"
                     strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                  <path id={`portal-path-${i}`} d={s.centreLine} fill="none" stroke="none" pointerEvents="none" />
-                  <path className="portal-cursor" d={`M0 0 L0 ${W(12)} L${W(3.2)} ${W(8.6)} L${W(5.8)} ${W(14)} L${W(8.2)} ${W(12.8)} L${W(5.5)} ${W(7.5)} L${W(10)} ${W(7)} Z`} fill={colours[i]} stroke="#0a0a0b" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none">
-                    <animateMotion dur="3.6s" begin={`${i * 0.43}s`} repeatCount="indefinite" rotate="0" keyTimes="0;0.833;1" keyPoints="0;1;1" calcMode="spline" keySplines=".45 0 .55 1;0 0 1 1"><mpath href={`#portal-path-${i}`} /></animateMotion>
-                  </path>
                   {(["a", "b"] as const).map((end) => {
                     const [p0, p1] = end === "a" ? [s.a0, s.a1] : [s.b0, s.b1];
                     const vertical = config.links[i][end].side === "left" || config.links[i][end].side === "right";

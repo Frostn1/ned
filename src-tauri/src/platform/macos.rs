@@ -40,6 +40,12 @@ extern "C" {
     fn CGAssociateMouseAndMouseCursorPosition(connected: bool) -> i32;
 }
 
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGPreflightScreenCaptureAccess() -> bool;
+    fn CGRequestScreenCaptureAccess() -> bool;
+}
+
 #[link(name = "ColorSync", kind = "framework")]
 extern "C" {
     fn CGDisplayCreateUUIDFromDisplayID(display: u32) -> core_foundation::uuid::CFUUIDRef;
@@ -127,6 +133,34 @@ pub(crate) fn wallpaper(id: &str) -> Option<PathBuf> {
     None
 }
 
+pub(crate) fn capture(id: &str) -> Option<image::DynamicImage> {
+    if !screen_capture_allowed() {
+        return None;
+    }
+    let display = CGDisplay::active_displays()
+        .ok()?
+        .into_iter()
+        .find(|display| display_uuid(*display).eq_ignore_ascii_case(id))?;
+    let source = CGDisplay::new(display).image()?;
+    if source.bits_per_pixel() != 32 {
+        return None;
+    }
+    let (width, height, stride) = (source.width(), source.height(), source.bytes_per_row());
+    let data = source.data();
+    if stride < width * 4 || data.bytes().len() < stride * height {
+        return None;
+    }
+    let mut pixels = Vec::with_capacity(width * height * 4);
+    for row in data.bytes().chunks(stride).take(height) {
+        for pixel in row[..width * 4].chunks_exact(4) {
+            pixels.extend_from_slice(&[pixel[2], pixel[1], pixel[0], pixel[3]]);
+        }
+    }
+    let image = image::RgbaImage::from_raw(width as u32, height as u32, pixels)?;
+    // thumbnail() box-filters, so a once-a-second 5K grab stays cheap.
+    Some(image::DynamicImage::ImageRgba8(image).thumbnail(480, u32::MAX))
+}
+
 unsafe extern "C" fn displays_changed(_: u32, flags: u32, user_info: *const c_void) {
     if flags & 1 != 0 {
         return;
@@ -208,4 +242,12 @@ pub(crate) fn request_permission() -> bool {
         .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         .spawn();
     result
+}
+
+pub(crate) fn screen_capture_allowed() -> bool {
+    unsafe { CGPreflightScreenCaptureAccess() }
+}
+
+pub(crate) fn request_screen_capture() -> bool {
+    unsafe { CGRequestScreenCaptureAccess() }
 }
