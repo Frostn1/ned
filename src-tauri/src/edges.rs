@@ -94,20 +94,37 @@ fn map(src: &Border, exit: &Edge, p: Point, dst: &Border, entry: &Edge) -> Point
     let s_range = (s_last - s_first).max(1) as i64;
     let mapped = d_first + ((offset * (d_last - d_first) as i64 + s_range / 2) / s_range) as i32;
     match entry.side {
-        Side::Left => Point { x: dst.left + INSET, y: mapped },
-        Side::Right => Point { x: dst.right - 1 - INSET, y: mapped },
-        Side::Top => Point { x: mapped, y: dst.top + INSET },
-        Side::Bottom => Point { x: mapped, y: dst.bottom - 1 - INSET },
+        Side::Left => Point {
+            x: dst.left + INSET,
+            y: mapped,
+        },
+        Side::Right => Point {
+            x: dst.right - 1 - INSET,
+            y: mapped,
+        },
+        Side::Top => Point {
+            x: mapped,
+            y: dst.top + INSET,
+        },
+        Side::Bottom => Point {
+            x: mapped,
+            y: dst.bottom - 1 - INSET,
+        },
     }
 }
 
 /// Where the cursor should jump for a move from `from` to `to`, if that move leaves a linked edge.
-pub(crate) fn teleport(monitors: &[Monitor], links: &[Link], from: Point, to: Point) -> Option<Point> {
-    let border = |name: &str| monitors.iter().find(|m| m.name == name).map(|m| &m.border);
+pub(crate) fn teleport(
+    monitors: &[Monitor],
+    links: &[Link],
+    from: Point,
+    to: Point,
+) -> Option<Point> {
+    let border = |id: &str| monitors.iter().find(|m| m.id == id).map(|m| &m.border);
     let source = monitors.iter().find(|m| contains(&m.border, from))?;
     for link in links {
         for (exit, entry) in [(&link.a, &link.b), (&link.b, &link.a)] {
-            if exit.monitor != source.name || !leaves(&source.border, exit, from, to) {
+            if exit.monitor != source.id || !leaves(&source.border, exit, from, to) {
                 continue;
             }
             let dst = border(&entry.monitor)?;
@@ -124,20 +141,37 @@ mod tests {
     // Sean's desk: main 2560x1440 at (0,0), second 1920x1080 at (-1920,139).
     fn desk() -> Vec<Monitor> {
         let m = |name: &str, left, top, width, height| Monitor {
+            id: name.into(),
             name: name.into(),
-            border: Border { left, top, right: left + width, bottom: top + height },
+            border: Border {
+                left,
+                top,
+                right: left + width,
+                bottom: top + height,
+            },
             width,
             height,
         };
-        vec![m("main", 0, 0, 2560, 1440), m("second", -1920, 139, 1920, 1080)]
+        vec![
+            m("main", 0, 0, 2560, 1440),
+            m("second", -1920, 139, 1920, 1080),
+        ]
     }
 
     fn end(monitor: &str, side: Side, start: f64, end: f64) -> Edge {
-        Edge { monitor: monitor.into(), side, start, end }
+        Edge {
+            monitor: monitor.into(),
+            side,
+            start,
+            end,
+        }
     }
 
     fn link(am: &str, a: Side, bm: &str, b: Side) -> Link {
-        Link { a: end(am, a, 0.0, 1.0), b: end(bm, b, 0.0, 1.0) }
+        Link {
+            a: end(am, a, 0.0, 1.0),
+            b: end(bm, b, 0.0, 1.0),
+        }
     }
 
     fn p(x: i32, y: i32) -> Point {
@@ -180,7 +214,10 @@ mod tests {
     fn crossing_into_a_neighbour_is_caught() {
         // Main's left edge touches the second monitor between y=139 and y=1219.
         let links = [link("main", Side::Left, "main", Side::Right)];
-        assert_eq!(teleport(&desk(), &links, p(2, 700), p(-3, 700)), Some(p(2559 - INSET, 700)));
+        assert_eq!(
+            teleport(&desk(), &links, p(2, 700), p(-3, 700)),
+            Some(p(2559 - INSET, 700))
+        );
     }
 
     #[test]
@@ -195,7 +232,10 @@ mod tests {
     #[test]
     fn partial_spans_map_onto_each_other() {
         // Lower half of main's right edge to the middle half of second's left edge.
-        let links = [Link { a: end("main", Side::Right, 0.5, 1.0), b: end("second", Side::Left, 0.25, 0.75) }];
+        let links = [Link {
+            a: end("main", Side::Right, 0.5, 1.0),
+            b: end("second", Side::Left, 0.25, 0.75),
+        }];
         let go = |y| teleport(&desk(), &links, p(2550, y), p(2559, y));
         assert_eq!(go(100), None, "upper half is not part of the portal");
         assert_eq!(go(720), Some(p(-1920 + INSET, 139 + 270)));
@@ -205,9 +245,16 @@ mod tests {
 
     #[test]
     fn links_saved_before_spans_cover_the_whole_edge() {
-        let old = r#"{"a":{"monitor":"main","side":"right"},"b":{"monitor":"second","side":"left"}}"#;
+        let old =
+            r#"{"a":{"monitor":"main","side":"right"},"b":{"monitor":"second","side":"left"}}"#;
         let link: Link = serde_json::from_str(old).unwrap();
-        assert_eq!(link, Link { a: end("main", Side::Right, 0.0, 1.0), b: end("second", Side::Left, 0.0, 1.0) });
+        assert_eq!(
+            link,
+            Link {
+                a: end("main", Side::Right, 0.0, 1.0),
+                b: end("second", Side::Left, 0.0, 1.0)
+            }
+        );
     }
 
     #[test]

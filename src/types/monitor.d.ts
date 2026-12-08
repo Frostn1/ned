@@ -1,6 +1,6 @@
 export type Border = { left: number; top: number; right: number; bottom: number };
 
-export type Monitor = { name: string; border: Border; width: number; height: number };
+export type Monitor = { id: string; name: string; border: Border; width: number; height: number };
 
 export type Side = "left" | "right" | "top" | "bottom";
 

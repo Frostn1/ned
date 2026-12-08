@@ -1,0 +1,289 @@
+use std::{
+    collections::HashMap, ffi::OsString, mem, os::windows::prelude::OsStringExt, ptr,
+    sync::atomic::Ordering,
+};
+
+use tauri::{AppHandle, Emitter};
+use winapi::{
+    shared::{
+        minwindef::{BOOL, LPARAM, LRESULT, TRUE, WPARAM},
+        windef::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, HDC, HMONITOR, LPRECT, POINT},
+    },
+    um::{
+        libloaderapi::GetModuleHandleW,
+        wingdi::{
+            DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
+            DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
+            DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
+        },
+        winuser::{
+            CallNextHookEx, EnumDisplayMonitors, GetCursorPos, GetMessageW, GetMonitorInfoW,
+            SetCursorPos, SetThreadDpiAwarenessContext, SetTimer, SetWindowsHookExW, HC_ACTION,
+            MONITORINFOEXW, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL, WM_MOUSEMOVE, WM_TIMER,
+        },
+    },
+};
+
+use super::{ENABLED, STATE};
+use crate::{
+    border::Border,
+    edges::{teleport, Point},
+    monitor::Monitor,
+};
+
+#[link(name = "user32")]
+extern "system" {
+    fn GetDisplayConfigBufferSizes(flags: u32, paths: *mut u32, modes: *mut u32) -> i32;
+    fn QueryDisplayConfig(
+        flags: u32,
+        path_count: *mut u32,
+        paths: *mut DISPLAYCONFIG_PATH_INFO,
+        mode_count: *mut u32,
+        modes: *mut winapi::um::wingdi::DISPLAYCONFIG_MODE_INFO,
+        topology: *mut winapi::um::wingdi::DISPLAYCONFIG_TOPOLOGY_ID,
+    ) -> i32;
+    fn DisplayConfigGetDeviceInfo(
+        header: *mut winapi::um::wingdi::DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    ) -> i32;
+}
+
+fn wide(value: &[u16]) -> String {
+    let len = value.iter().position(|c| *c == 0).unwrap_or(value.len());
+    OsString::from_wide(&value[..len])
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn display_ids() -> HashMap<String, String> {
+    unsafe {
+        let (mut path_count, mut mode_count) = (0, 0);
+        if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count) != 0
+        {
+            return HashMap::new();
+        }
+        let mut paths: Vec<DISPLAYCONFIG_PATH_INFO> = vec![mem::zeroed(); path_count as usize];
+        let mut modes = vec![mem::zeroed(); mode_count as usize];
+        if QueryDisplayConfig(
+            QDC_ONLY_ACTIVE_PATHS,
+            &mut path_count,
+            paths.as_mut_ptr(),
+            &mut mode_count,
+            modes.as_mut_ptr(),
+            ptr::null_mut(),
+        ) != 0
+        {
+            return HashMap::new();
+        }
+        paths.truncate(path_count as usize);
+        paths
+            .into_iter()
+            .filter_map(|path| {
+                let mut source: DISPLAYCONFIG_SOURCE_DEVICE_NAME = mem::zeroed();
+                source.header._type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+                source.header.size = mem::size_of_val(&source) as u32;
+                source.header.adapterId = path.sourceInfo.adapterId;
+                source.header.id = path.sourceInfo.id;
+                let mut target: DISPLAYCONFIG_TARGET_DEVICE_NAME = mem::zeroed();
+                target.header._type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+                target.header.size = mem::size_of_val(&target) as u32;
+                target.header.adapterId = path.targetInfo.adapterId;
+                target.header.id = path.targetInfo.id;
+                if DisplayConfigGetDeviceInfo(&mut source.header) == 0
+                    && DisplayConfigGetDeviceInfo(&mut target.header) == 0
+                {
+                    Some((
+                        wide(&source.viewGdiDeviceName),
+                        wide(&target.monitorDevicePath),
+                    ))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+}
+
+unsafe extern "system" fn enumerate(monitor: HMONITOR, _: HDC, _: LPRECT, data: LPARAM) -> BOOL {
+    let monitors = &mut *(data as *mut Vec<MONITORINFOEXW>);
+    let mut info: MONITORINFOEXW = mem::zeroed();
+    info.cbSize = mem::size_of::<MONITORINFOEXW>() as u32;
+    if GetMonitorInfoW(monitor, &mut info as *mut _ as *mut _) == TRUE {
+        monitors.push(info);
+    }
+    TRUE
+}
+
+pub(crate) fn list_monitors() -> Vec<Monitor> {
+    unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    let ids = display_ids();
+    let mut infos: Vec<MONITORINFOEXW> = Vec::new();
+    if unsafe {
+        EnumDisplayMonitors(
+            ptr::null_mut(),
+            ptr::null(),
+            Some(enumerate),
+            &mut infos as *mut _ as LPARAM,
+        )
+    } != TRUE
+    {
+        return Vec::new();
+    }
+    infos
+        .into_iter()
+        .map(|info| {
+            let name = wide(&info.szDevice);
+            let r = info.rcMonitor;
+            Monitor {
+                id: ids.get(&name).cloned().unwrap_or_else(|| name.clone()),
+                name,
+                border: Border {
+                    left: r.left,
+                    top: r.top,
+                    right: r.right,
+                    bottom: r.bottom,
+                },
+                width: r.right - r.left,
+                height: r.bottom - r.top,
+            }
+        })
+        .collect()
+}
+
+unsafe extern "system" fn on_mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION && wparam == WM_MOUSEMOVE as WPARAM && ENABLED.load(Ordering::Relaxed) {
+        let to = (*(lparam as *const MSLLHOOKSTRUCT)).pt;
+        let mut from = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut from);
+        if let Ok(state) = STATE.try_read() {
+            if let Some(p) = teleport(
+                &state.0,
+                &state.1,
+                Point {
+                    x: from.x,
+                    y: from.y,
+                },
+                Point { x: to.x, y: to.y },
+            ) {
+                SetCursorPos(p.x, p.y);
+                return 1;
+            }
+        }
+    }
+    CallNextHookEx(ptr::null_mut(), code, wparam, lparam)
+}
+
+pub(crate) fn start(app: AppHandle) {
+    start_hook(Some(app));
+}
+
+fn start_hook(app: Option<AppHandle>) {
+    std::thread::spawn(move || unsafe {
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let hook = SetWindowsHookExW(
+            WH_MOUSE_LL,
+            Some(on_mouse),
+            GetModuleHandleW(ptr::null()),
+            0,
+        );
+        assert!(
+            !hook.is_null(),
+            "SetWindowsHookExW failed: {}",
+            std::io::Error::last_os_error()
+        );
+        SetTimer(ptr::null_mut(), 1, 2000, None);
+        let mut msg: MSG = mem::zeroed();
+        while GetMessageW(&mut msg, ptr::null_mut(), 0, 0) > 0 {
+            if msg.message == WM_TIMER {
+                let monitors = list_monitors();
+                let mut state = STATE.write().unwrap();
+                if state.0 != monitors {
+                    state.0 = monitors;
+                    if let Some(app) = &app {
+                        let _ = app.emit("monitors-changed", ());
+                    }
+                }
+            }
+        }
+    });
+}
+
+pub(crate) fn permission() -> bool {
+    true
+}
+pub(crate) fn request_permission() -> bool {
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edges::{Edge, Link, Side};
+    use std::time::Duration;
+    use winapi::um::winuser::{SendInput, INPUT, INPUT_MOUSE, MOUSEEVENTF_MOVE};
+
+    struct RestoreCursor(POINT);
+    impl Drop for RestoreCursor {
+        fn drop(&mut self) {
+            unsafe { SetCursorPos(self.0.x, self.0.y) };
+        }
+    }
+    fn cursor() -> POINT {
+        let mut p = POINT { x: 0, y: 0 };
+        unsafe { GetCursorPos(&mut p) };
+        p
+    }
+    fn push_right_from(x: i32, y: i32) -> POINT {
+        unsafe {
+            SetCursorPos(x, y);
+            let mut input: INPUT = mem::zeroed();
+            input.type_ = INPUT_MOUSE;
+            let mi = input.u.mi_mut();
+            mi.dx = 50;
+            mi.dwFlags = MOUSEEVENTF_MOVE;
+            assert_eq!(SendInput(1, &mut input, mem::size_of::<INPUT>() as i32), 1);
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        cursor()
+    }
+
+    #[test]
+    #[ignore]
+    fn mouse_crossing_a_portal_lands_on_the_other_end() {
+        let monitors = list_monitors();
+        let primary = monitors
+            .iter()
+            .find(|m| m.border.left == 0 && m.border.top == 0)
+            .unwrap()
+            .clone();
+        let target = monitors
+            .iter()
+            .find(|m| m.id != primary.id)
+            .unwrap_or(&primary)
+            .clone();
+        let a = Edge {
+            monitor: primary.id.clone(),
+            side: Side::Right,
+            start: 0.5,
+            end: 1.0,
+        };
+        let b = Edge {
+            monitor: target.id.clone(),
+            side: Side::Left,
+            start: 0.0,
+            end: 0.5,
+        };
+        super::super::set_state(monitors, vec![Link { a, b }]);
+        ENABLED.store(true, Ordering::Relaxed);
+        start_hook(None);
+        std::thread::sleep(Duration::from_millis(300));
+        let _restore = RestoreCursor(cursor());
+        let (p, t) = (&primary.border, &target.border);
+        let (ph, th) = (p.bottom - p.top, t.bottom - t.top);
+        let landed = push_right_from(p.right - 10, p.top + ph * 3 / 4);
+        let expected_y = t.top + th / 4;
+        assert_eq!(landed.x, t.left + 4);
+        assert!((landed.y - expected_y).abs() <= 2);
+        let outside = push_right_from(p.right - 10, p.top + ph / 4);
+        assert_eq!(outside.x, p.right - 1);
+    }
+}

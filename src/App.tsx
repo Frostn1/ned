@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./index.css";
 import { Config, Edge, Link, Monitor, Side } from "./types/monitor";
 
@@ -11,9 +12,10 @@ type Drag =
   | { kind: "connect"; from: Spot; to: Pt }
   | { kind: "handle"; link: number; end: "a" | "b"; which: "start" | "end" }
   | { kind: "slide"; link: number; end: "a" | "b"; grab: number; orig: Edge }
-  | { kind: "monitor"; name: string; grab: Pt; orig: Pt };
+  | { kind: "monitor"; id: string; grab: Pt; orig: Pt };
 
 const BRAND = "#38bdf8";
+const PORTAL_COLOURS = [BRAND, "#f2c063", "#5fd0a0", "#e58bb8", "#a99cf0", "#9cc96b"];
 const SIDES: Side[] = ["left", "right", "top", "bottom"];
 const NORMAL: Record<Side, Pt> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, top: { x: 0, y: -1 }, bottom: { x: 0, y: 1 } };
 const MIN_SPAN = 0.06;
@@ -26,8 +28,9 @@ const onEdge = (e: { monitor: string; side: Side }, o: { monitor: string; side: 
   e.monitor === o.monitor && e.side === o.side;
 const displayName = (name: string) => name.replace(/^\\\\\.\\DISPLAY/, "Display ");
 const pct = (f: number) => Math.round(f * 100);
-const describe = (e: Edge) =>
-  `${displayName(e.monitor)} ${e.side}` + (e.start > 0 || e.end < 1 ? ` ${pct(e.start)}–${pct(e.end)}%` : "");
+const describe = (e: Edge, monitors: Monitor[]) =>
+  `${displayName(monitors.find((m) => m.id === e.monitor)?.name ?? e.monitor)} ${e.side}` +
+  (e.start > 0 || e.end < 1 ? ` ${pct(e.start)}-${pct(e.end)}%` : "");
 
 /** The monitor box as drawn: its real rectangle moved by the view offset and inset so neighbours' edges don't touch. */
 function boxOf(m: Monitor, off: Pt | undefined): Rect {
@@ -54,7 +57,7 @@ function project(p: Pt, [p0, p1]: [Pt, Pt]) {
   return { f, d: dist(p, lerp(p0, p1, f)) };
 }
 
-/** Largest part of an edge no other portal uses, or the whole edge if the free parts are too small. */
+/** Largest part of an edge no other portal uses. */
 function freeSpan(edge: { monitor: string; side: Side }, links: Link[]): [number, number] {
   const used = links.flatMap((l) => [l.a, l.b]).filter((e) => onEdge(e, edge)).sort((p, q) => p.start - q.start);
   let best: [number, number] = [0, 0];
@@ -63,7 +66,7 @@ function freeSpan(edge: { monitor: string; side: Side }, links: Link[]): [number
     if (e.start - cursor > best[1] - best[0]) best = [cursor, e.start];
     cursor = Math.max(cursor, e.end);
   }
-  return best[1] - best[0] >= 0.15 ? best : [0, 1];
+  return best;
 }
 
 /** How far the end of a portal may grow before it meets another portal on the same edge. */
@@ -91,16 +94,33 @@ function App() {
   const [hover, setHover] = useState<Spot | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [permission, setPermission] = useState<boolean | null>(null);
+  const [autostart, setAutostart] = useState(false);
   const [unit, setUnit] = useState(1);
   const svg = useRef<SVGSVGElement>(null);
   const frozenView = useRef<string | null>(null);
 
-  useEffect(() => {
-    invoke<{ monitors: Monitor[]; config: Config }>("load").then((s) => {
+  function reload() {
+    return invoke<{ monitors: Monitor[]; config: Config }>("load").then((s) => {
       setMonitors(s.monitors);
       setConfig(s.config);
     });
+  }
+
+  useEffect(() => {
+    reload();
+    invoke<boolean>("get_autostart").then(setAutostart);
+    invoke<boolean>("permission").then(setPermission);
+    const unlisten = Promise.all([listen("monitors-changed", reload), listen("config-changed", reload)]);
+    return () => { unlisten.then((stops) => stops.forEach((stop) => stop())); };
   }, []);
+
+  useEffect(() => {
+    if (permission !== false) return;
+    const timer = window.setInterval(() => invoke<boolean>("permission").then(setPermission), 2000);
+    return () => window.clearInterval(timer);
+  }, [permission]);
 
   function save(next: Config) {
     setConfig(next);
@@ -124,7 +144,7 @@ function App() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const boxes = new Map(monitors.map((m) => [m.name, boxOf(m, offsets[m.name])]));
+  const boxes = new Map(monitors.map((m) => [m.id, boxOf(m, offsets[m.id])]));
   const line = (e: { monitor: string; side: Side }) => {
     const box = boxes.get(e.monitor);
     return box ? edgeLine(box, e.side) : null;
@@ -274,6 +294,16 @@ function App() {
   }
 
   const shapes = config.links.map(portalShape);
+  // A portal's colour comes from the edges it joins, not its place in the list, so deleting
+  // one portal never recolours the others; portals on the same pair of edges take the next free colour.
+  const colours = config.links.reduce<string[]>((used, l) => {
+    const key = [l.a, l.b].map((e) => `${e.monitor}:${e.side}`).sort().join("|");
+    let h = 0;
+    for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    let k = h % PORTAL_COLOURS.length;
+    for (let n = 0; n < PORTAL_COLOURS.length && used.includes(PORTAL_COLOURS[k]); n++) k = (k + 1) % PORTAL_COLOURS.length;
+    return [...used, PORTAL_COLOURS[k]];
+  }, []);
   const curvePts = shapes.flatMap((s) => s?.samples ?? []);
   const vx0 = Math.min(minX, ...curvePts.map((p) => p.x));
   const vy0 = Math.min(minY, ...curvePts.map((p) => p.y));
@@ -307,9 +337,9 @@ function App() {
     let best: (Spot & { d: number }) | null = null;
     for (const m of monitors) {
       for (const side of SIDES) {
-        if (except && onEdge({ monitor: m.name, side }, except)) continue;
-        const { f, d } = project(p, line({ monitor: m.name, side })!);
-        if (!best || d < best.d) best = { monitor: m.name, side, f, d };
+        if (except && onEdge({ monitor: m.id, side }, except)) continue;
+        const { f, d } = project(p, line({ monitor: m.id, side })!);
+        if (!best || d < best.d) best = { monitor: m.id, side, f, d };
       }
     }
     return best && best.d < 16 * unit ? best : null;
@@ -336,11 +366,11 @@ function App() {
       return setDrag({ kind: "connect", from: spot, to: p });
     }
     const hit = monitors.find((m) => {
-      const r = boxes.get(m.name)!;
+      const r = boxes.get(m.id)!;
       return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
     });
     setSelected(null);
-    if (hit) setDrag({ kind: "monitor", name: hit.name, grab: p, orig: offsets[hit.name] ?? { x: 0, y: 0 } });
+    if (hit) setDrag({ kind: "monitor", id: hit.id, grab: p, orig: offsets[hit.id] ?? { x: 0, y: 0 } });
   }
 
   function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
@@ -350,7 +380,7 @@ function App() {
       setDrag({ ...drag, to: p });
       setHover(nearestEdge(p, drag.from));
     } else if (drag.kind === "monitor") {
-      setOffsets({ ...offsets, [drag.name]: { x: drag.orig.x + p.x - drag.grab.x, y: drag.orig.y + p.y - drag.grab.y } });
+      setOffsets({ ...offsets, [drag.id]: { x: drag.orig.x + p.x - drag.grab.x, y: drag.orig.y + p.y - drag.grab.y } });
     } else {
       const links = config.links.map((l) => ({ ...l, a: { ...l.a }, b: { ...l.b } }));
       const edge = links[drag.link][drag.end];
@@ -373,14 +403,17 @@ function App() {
       if (to) {
         const [as, ae] = freeSpan(drag.from, config.links);
         const [bs, be] = freeSpan(to, config.links);
+        if (ae - as < MIN_SPAN || be - bs < MIN_SPAN) {
+          setMessage("That part of the edge already has a portal. Shrink it or drop on a free part.");
+          window.setTimeout(() => setMessage(null), 3000);
+          setDrag(null);
+          return;
+        }
         const a: Edge = { monitor: drag.from.monitor, side: drag.from.side, start: as, end: ae };
         const b: Edge = { monitor: to.monitor, side: to.side, start: bs, end: be };
-        // A new portal takes the part of each edge it covers from any portal already there.
-        const overlaps = (x: Edge, y: Edge) => onEdge(x, y) && x.start < y.end && y.start < x.end;
-        const kept = config.links.filter((l) => ![l.a, l.b].some((x) => overlaps(x, a) || overlaps(x, b)));
-        save({ ...config, links: [...kept, { a, b }] });
-        setSelected(kept.length);
-        setFresh(kept.length);
+        save({ ...config, links: [...config.links, { a, b }] });
+        setSelected(config.links.length);
+        setFresh(config.links.length);
       }
     } else if (drag?.kind === "handle" || drag?.kind === "slide") {
       save(config);
@@ -402,7 +435,7 @@ function App() {
     requestAnimationFrame(step);
   }
 
-  const hint =
+  const hint = message ??
     drag?.kind === "connect"
       ? "Release on another edge to link."
       : selected !== null
@@ -435,8 +468,21 @@ function App() {
             <span className="toggle-track" aria-hidden="true"><span /></span>
             <span>Teleport {config.enabled ? "on" : "off"}</span>
           </label>
+          <label className="toggle-label">
+            <input type="checkbox" className="toggle-input" checked={autostart}
+              onChange={(e) => { const on = e.target.checked; setAutostart(on); invoke("set_autostart", { on }); }} />
+            <span className="toggle-track" aria-hidden="true"><span /></span>
+            <span>Start at login</span>
+          </label>
         </div>
       </header>
+
+      {permission === false && (
+        <div className="permission-banner">
+          <span>ned needs Accessibility access to move the cursor.</span>
+          <button className="text-button" onClick={() => invoke("request_permission").then(() => invoke<boolean>("permission")).then(setPermission)}>Open settings</button>
+        </div>
+      )}
 
       <div className="canvas">
         {monitors.length > 0 && (
@@ -458,9 +504,9 @@ function App() {
               </linearGradient>
             </defs>
             {monitors.map((m) => {
-              const r = boxes.get(m.name)!;
+              const r = boxes.get(m.id)!;
               return (
-                <g key={m.name}>
+                <g key={m.id}>
                   <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={W(10)} fill="url(#monitor-fill)" stroke="rgba(255,255,255,0.08)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                   <line x1={r.x + W(10)} y1={r.y + W(1)} x2={r.x + r.w - W(10)} y2={r.y + W(1)} stroke="rgba(255,255,255,0.06)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
                   <text className="monitor-name" x={r.x + r.w / 2} y={r.y + r.h / 2} textAnchor="middle" fill="#ededef" fontSize={W(14)} fontWeight={600}>
@@ -470,11 +516,16 @@ function App() {
                     {m.width} × {m.height}
                   </text>
                   {SIDES.map((side) => {
-                    const [p0, p1] = line({ monitor: m.name, side })!;
-                    const lit = hover && onEdge(hover, { monitor: m.name, side });
+                    const edge = { monitor: m.id, side };
+                    const [p0, p1] = line(edge)!;
+                    const lit = hover && onEdge(hover, edge);
+                    const fromSpan = drag?.kind === "connect" ? freeSpan(drag.from, config.links) : null;
+                    const toSpan = freeSpan(edge, config.links);
+                    const blocked = lit && fromSpan &&
+                      (fromSpan[1] - fromSpan[0] < MIN_SPAN || toSpan[1] - toSpan[0] < MIN_SPAN);
                     return (
-                      <line key={side} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={lit ? "#8a8f98" : "#3a3d44"}
-                        strokeWidth={lit ? 3 : 1} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                      <line key={side} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={blocked ? "#f87171" : lit ? "#8a8f98" : "#3a3d44"}
+                        strokeOpacity={blocked ? 0.8 : 1} strokeWidth={lit ? 5 : 2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                     );
                   })}
                 </g>
@@ -486,25 +537,25 @@ function App() {
               const on = sel === i;
               return (
                 <g key={i} className={fresh === i ? "portal-in" : undefined}>
-                  <path d={s.centreLine} fill="none" stroke="transparent" strokeWidth={18} vectorEffect="non-scaling-stroke"
+                  <path d={s.centreLine} fill="none" stroke="transparent" strokeWidth={24} vectorEffect="non-scaling-stroke"
                     data-link={i} style={{ cursor: "pointer" }} />
-                  <path d={s.centreLine} fill="none" stroke={BRAND} strokeOpacity={on ? 1 : 0.82} strokeWidth={2}
+                  <path d={s.centreLine} fill="none" stroke={colours[i]} strokeOpacity={on ? 1 : 0.85} strokeWidth={4}
                     strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                  <path d={s.centreLine} fill="none" stroke="#ededef" strokeOpacity={0.2} strokeWidth={2}
+                  <path d={s.centreLine} fill="none" stroke="#ededef" strokeOpacity={0.2} strokeWidth={4}
                     className="flow" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                   {(["a", "b"] as const).map((end) => {
                     const [p0, p1] = end === "a" ? [s.a0, s.a1] : [s.b0, s.b1];
                     return (
                       <g key={end}>
-                        <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="transparent" strokeWidth={22} vectorEffect="non-scaling-stroke"
+                        <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="transparent" strokeWidth={26} vectorEffect="non-scaling-stroke"
                           data-link={i} data-end={end} data-bar="1" style={{ cursor: "grab" }} />
-                        <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={BRAND} strokeWidth={2} strokeLinecap="round"
+                        <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={colours[i]} strokeWidth={4} strokeLinecap="round"
                           vectorEffect="non-scaling-stroke" pointerEvents="none" />
                         {(["start", "end"] as const).map((which) => {
                           const p = which === "start" ? p0 : p1;
                           return (
-                            <circle key={which} cx={p.x} cy={p.y} r={W(7)} fill="#fff" stroke={BRAND}
-                              strokeWidth={2} vectorEffect="non-scaling-stroke" data-link={i} data-end={end} data-handle={which}
+                            <circle key={which} cx={p.x} cy={p.y} r={W(8)} fill="#fff" stroke={colours[i]}
+                              strokeWidth={2.5} vectorEffect="non-scaling-stroke" data-link={i} data-end={end} data-handle={which}
                               style={{ cursor: "ew-resize", transition: "r 150ms ease-out" }} />
                           );
                         })}
@@ -525,25 +576,26 @@ function App() {
                 return (
                   <g pointerEvents="none">
                     <path d={`M${from.x} ${from.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${target.x} ${target.y}`} fill="none"
-                      stroke={BRAND} strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                      stroke={BRAND} strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                     <path d={`M${from.x} ${from.y} C${c0.x} ${c0.y} ${c1.x} ${c1.y} ${target.x} ${target.y}`} fill="none"
-                      stroke="#ededef" strokeOpacity={0.2} strokeWidth={2} className="flow" vectorEffect="non-scaling-stroke" />
-                    <circle cx={from.x} cy={from.y} r={W(7)} fill="#fff" stroke={BRAND} strokeWidth={2} vectorEffect="non-scaling-stroke" />
-                    <circle cx={target.x} cy={target.y} r={W(7)} fill="#fff" stroke={BRAND}
-                      strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                      stroke="#ededef" strokeOpacity={0.2} strokeWidth={4} className="flow" vectorEffect="non-scaling-stroke" />
+                    <circle cx={from.x} cy={from.y} r={W(8)} fill="#fff" stroke={BRAND} strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+                    <circle cx={target.x} cy={target.y} r={W(8)} fill="#fff" stroke={BRAND}
+                      strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
                   </g>
                 );
               })()}
           </svg>
         )}
-        <footer className="command-bar">
         <p className="command-hint">{hint}</p>
+        <footer className="command-bar">
         <ul className="portal-list">
           {config.links.map((l, i) => (
             <li key={i}
               className={`portal-chip ${sel === i ? "selected" : ""}`}
+              style={{ "--portal": colours[i] } as CSSProperties}
               onClick={() => setSelected(i)}>
-              {describe(l.a)} ↔ {describe(l.b)}
+              {describe(l.a, monitors)} ↔ {describe(l.b, monitors)}
               <button className="chip-delete" aria-label="Delete portal"
                 onClick={(e) => { e.stopPropagation(); remove(i); }}>
                 ×
