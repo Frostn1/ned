@@ -311,6 +311,17 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
     store.set("ned.colours", p);
   }
 
+  // Portals loaded from disk have no picked colour yet; pin the one they show now so later edits never recolour them.
+  useEffect(() => {
+    const keys = linkKeys(links);
+    const shown = colourIndices(links, picked);
+    const missing = keys.filter((k) => picked[k] === undefined);
+    if (missing.length === 0) return;
+    const p = { ...picked, ...Object.fromEntries(missing.map((k) => [k, shown[keys.indexOf(k)]])) };
+    setPicked(p);
+    store.set("ned.colours", p);
+  }, [links]);
+
   function screenPt(e: { clientX: number; clientY: number }): Pt {
     const r = host.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -795,7 +806,7 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
 
       {toast !== null && (
         <div className="cut-toast">
-          <span>Cut {toast}</span>
+          <span>Cut {toast} portal{toast === 1 ? "" : "s"}</span>
           <span aria-hidden="true">·</span>
           <button className="text-button" onClick={() => step("undo")}>Undo</button>
         </div>
@@ -819,7 +830,7 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
           <div className="key-hints" aria-label="Keyboard and mouse shortcuts">
             <span><kbd>Del</kbd> Remove</span>
             <span><kbd>Esc</kbd> Cancel</span>
-            <span><kbd>Ctrl</kbd>-drag Cut</span>
+            <span><kbd>Ctrl-drag</kbd> Cut</span>
           </div>
         </footer>
       )}
