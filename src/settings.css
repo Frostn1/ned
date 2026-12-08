@@ -1,0 +1,74 @@
+/* Settings view, the title-bar switch and gear, and how off or disabled portals draw. */
+.icon-button { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; color: #8a8f98; background: transparent; cursor: pointer; transition: color 150ms ease-out, background 150ms ease-out; }
+.icon-button:hover, .icon-button.active { color: #ededef; background: #ffffff10; }
+.icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+.header-actions .toggle-label { padding: 6px 0; }
+
+.ned-off { filter: saturate(0); opacity: .5; }
+.canvas.is-off .portal-chip::before { filter: saturate(0); }
+.portal-chip.is-disabled::before { opacity: .25; }
+.portal-chip.is-disabled .chip-label { opacity: .6; }
+.portal-disabled path:not([stroke="transparent"]), .portal-disabled line:not([stroke="transparent"]) { stroke-dasharray: 6 6; opacity: .4; }
+.portal-disabled path[pathLength] { display: none; }
+
+.settings { flex: 1; min-height: 0; display: flex; background: rgba(10,10,11,.92); }
+.settings-nav { box-sizing: border-box; width: 200px; flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid rgba(255,255,255,.08); }
+.settings-nav button { height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 6px; color: #8a8f98; background: transparent; text-align: left; cursor: pointer; transition: color 150ms ease-out, background 150ms ease-out; }
+.settings-nav button:hover { color: #ededef; }
+.settings-nav button.active { color: #ededef; background: #1f2024; }
+.section-icon { width: 16px; height: 16px; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.settings-pane { flex: 1; min-width: 0; overflow-y: auto; padding: 28px 40px 40px; user-select: text; }
+.settings-pane > * { max-width: 640px; }
+.settings-pane h1 { margin: 0 0 16px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.settings-group { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: #111214; }
+.settings-group > * + * { border-top: 1px solid rgba(255,255,255,.06); }
+.settings-row { box-sizing: border-box; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 10px 16px; }
+.row-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row-title { color: #ededef; font-size: 13px; }
+.row-detail { color: #8a8f98; font-size: 12px; }
+.row-control { flex: 0 0 auto; display: flex; align-items: center; }
+.row-button { margin-right: 14px; }
+.toggle-label.disabled { opacity: .4; cursor: default; }
+
+.button { height: 28px; padding: 0 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; color: #ededef; background: #1a1b1e; font-size: 12px; cursor: pointer; transition: background 150ms ease-out; }
+.button:hover:not(:disabled) { background: #232428; }
+.button:disabled { color: #6b7079; cursor: default; }
+.text-button.danger { color: #f87171; }
+.text-button.danger:hover { color: #fca5a5; }
+
+.segmented { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; background: #0d0e10; }
+.segmented button { height: 26px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 6px; color: #8a8f98; background: transparent; font-size: 12px; cursor: pointer; transition: color 150ms ease-out, background 150ms ease-out; }
+.segmented button.on { color: #ededef; background: #26272b; }
+.segmented.disabled { opacity: .4; }
+.segmented.disabled button { cursor: default; }
+
+.stepper { height: 30px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #0d0e10; }
+.stepper button { width: 30px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; color: #8a8f98; background: transparent; cursor: pointer; }
+.stepper button:hover:not(:disabled) { color: #ededef; }
+.stepper button:disabled { opacity: .35; cursor: default; }
+.stepper svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.stepper input { width: 22px; padding: 0; border: 0; outline: 0; color: #ededef; background: transparent; text-align: right; font: 12px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+.stepper .unit { width: 22px; padding-left: 4px; color: #6b7079; font: 12px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+.stepper:focus-within { border-color: #38bdf8; }
+
+.shortcut { display: flex; align-items: center; gap: 12px; }
+.shortcut-field { min-width: 128px; height: 30px; display: flex; align-items: center; justify-content: center; padding: 0 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #0d0e10; cursor: pointer; }
+.shortcut-field.recording { border-color: #38bdf8; }
+.recording-text { color: #8a8f98; font-size: 12px; }
+.keys { display: inline-flex; gap: 4px; }
+.field-error { color: #f87171; font-size: 12px; white-space: nowrap; }
+
+.setup-row { box-sizing: border-box; min-height: 58px; display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 20px; padding: 10px 16px; }
+.setup-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setup-text .row-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup-name { display: flex; align-items: center; color: #ededef; font-size: 13px; }
+.setup-name-input { box-sizing: border-box; width: 100%; max-width: 320px; height: 26px; padding: 0 8px; border: 1px solid #38bdf8; border-radius: 6px; outline: 0; color: #ededef; background: #0d0e10; font-size: 13px; }
+.badge { margin-left: 8px; padding: 1px 7px; border-radius: 5px; color: #38bdf8; background: rgba(56,189,248,.12); font-size: 11px; font-weight: 500; }
+.setup-count { color: #8a8f98; font: 12px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: nowrap; }
+.setup-actions { min-width: 112px; display: flex; justify-content: flex-end; gap: 14px; font-size: 12px; white-space: nowrap; }
+.settings-empty { padding: 18px 16px; color: #8a8f98; }
+
+.about-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.about-head img { width: 56px; height: 56px; }
+.about-head > div { display: flex; flex-direction: column; gap: 2px; }
+.about-name { font-size: 15px; font-weight: 600; }

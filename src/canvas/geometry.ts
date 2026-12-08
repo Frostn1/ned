@@ -148,7 +148,7 @@ export function slideBoth(links: Link[], li: number, d: number): Link[] {
   const [bLo, bHi] = room(links, li, "b");
   const s = clamp(d, Math.max(aLo - l.a.start, bLo - l.b.start), Math.min(aHi - l.a.end, bHi - l.b.end));
   const shift = (e: Edge): Edge => ({ ...e, start: e.start + s, end: e.end + s });
-  return links.map((x, i) => (i === li ? { a: shift(l.a), b: shift(l.b) } : x));
+  return links.map((x, i) => (i === li ? { ...l, a: shift(l.a), b: shift(l.b) } : x));
 }
 
 /** Point where segments ab and cd cross, or null. Touching counts. */

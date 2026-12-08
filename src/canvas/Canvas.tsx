@@ -63,12 +63,14 @@ const MONO = `ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace`;
 type Props = {
   monitors: Monitor[];
   links: Link[];
+  enabled: boolean;
+  hidden: boolean;
   onSave: (links: Link[]) => void;
   captures: Record<string, string | null>;
   wallpapers: Record<string, string | null>;
 };
 
-export default function Canvas({ monitors, links, onSave, captures, wallpapers }: Props) {
+export default function Canvas({ monitors, links, enabled, hidden, onSave, captures, wallpapers }: Props) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [hover, setHover] = useState<(Spot & { gap: Span }) | null>(null);
@@ -78,7 +80,7 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
   const [camera, setCamera] = useState<Camera>({ cx: 0, cy: 0, zoom: 1 });
   const [size, setSize] = useState<Size>({ w: 0, h: 0 });
   const [space, setSpace] = useState(false);
-  const [menu, setMenu] = useState<Pt | null>(null);
+  const [menu, setMenu] = useState<(Pt & { link: number | null }) | null>(null);
   const [toast, setToast] = useState<number | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
   const [pulse, setPulse] = useState(false);
@@ -526,6 +528,7 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
 
   keyHandlers.current = {
     down(e) {
+      if (hidden) return;
       const typing = (e.target as Element)?.closest?.("input, textarea, select, [contenteditable]");
       if (typing) return;
       const mod = e.ctrlKey || e.metaKey;
@@ -623,11 +626,12 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
     : "default";
 
   return (
-    <div className="canvas" onContextMenu={(e) => {
+    <div className={`canvas ${enabled ? "" : "is-off"}`} hidden={hidden} onContextMenu={(e) => {
       e.preventDefault();
       if (mode) return;
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      setMenu({ x: e.clientX - r.left, y: e.clientY - r.top });
+      const hit = (e.target as Element).closest("[data-link]") as HTMLElement | null;
+      setMenu({ x: e.clientX - r.left, y: e.clientY - r.top, link: hit ? Number(hit.dataset.link) : null });
     }}>
       <div ref={host} className="canvas-host">
         {monitors.length > 0 && size.w > 0 && (
@@ -697,7 +701,7 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
               const float = floating && floating.link === i ? floating : null;
               const active = on || hoveredLink === i || (mode && "link" in mode && mode.link === i);
               return (
-                <g key={id} className={fresh === id ? "portal-in" : undefined} onAnimationEnd={() => setFresh(null)}
+                <g key={id} className={[fresh === id && "portal-in", !enabled && "ned-off", links[i].disabled && "portal-disabled"].filter(Boolean).join(" ") || undefined} onAnimationEnd={() => setFresh(null)}
                   onPointerEnter={() => !mode && setHoveredLink(i)} onPointerLeave={() => !mode && setHoveredLink(null)}>
                   {!float && <>
                     <path d={rt.d} fill="none" stroke="transparent" strokeWidth={20} vectorEffect="non-scaling-stroke" data-link={i} style={{ cursor: "grab" }} />
@@ -799,6 +803,12 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
 
       {menu && (
         <div className="canvas-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
+          {menu.link !== null && (
+            <button onClick={() => {
+              commit(links.map((l, j) => (j === menu.link ? { ...l, disabled: !l.disabled } : l)));
+              setMenu(null);
+            }}>{links[menu.link]?.disabled ? "Enable portal" : "Disable portal"}</button>
+          )}
           <button disabled={!moved} onClick={resetLayout}>Reset layout</button>
         </div>
       )}
@@ -817,7 +827,7 @@ export default function Canvas({ monitors, links, onSave, captures, wallpapers }
         <footer className="command-bar">
           <ul className="portal-list">
             {links.map((l, i) => (
-              <li key={ids.current[i]} className={`portal-chip ${sel === i ? "selected" : ""}`} role="button" tabIndex={0}
+              <li key={ids.current[i]} className={`portal-chip ${sel === i ? "selected" : ""} ${l.disabled ? "is-disabled" : ""}`} role="button" tabIndex={0}
                 style={{ "--portal": PORTAL_COLOURS[colourIndices(links, picked)[i]] } as CSSProperties}
                 onClick={() => setSelected(i)} onKeyDown={(event) => { if (event.key === "Enter") setSelected(i); }}>
                 <span className="chip-label" title={`${describe(l.a, monitors)} ↔ ${describe(l.b, monitors)}`}>{shortName(l.a, monitors)} ↔ {shortName(l.b, monitors)}</span>

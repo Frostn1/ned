@@ -24,6 +24,13 @@ button:focus-visible, [role="button"]:focus-visible { outline: 2px solid #38bdf8
 .window-controls .close:active { background: #a92315; }
 .window-controls svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
 .permission-banner { min-height: 38px; flex: 0 0 38px; display: flex; align-items: center; justify-content: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.08); color: #8a8f98; font-size: 12px; }
+.toggle-label { display: flex; align-items: center; gap: 7px; cursor: pointer; color: #8a8f98; font-size: 12px; white-space: nowrap; }
+.toggle-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.toggle-track { box-sizing: border-box; width: 26px; height: 15px; padding: 2px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; background: #1a1b1e; transition: background 150ms ease-out, border-color 150ms ease-out; }
+.toggle-track span { display: block; width: 9px; height: 9px; border-radius: 50%; background: #8a8f98; transition: transform 150ms ease-out, background 150ms ease-out; }
+.toggle-input:checked + .toggle-track { background: #38bdf8; border-color: #38bdf8; }
+.toggle-input:checked + .toggle-track span { background: #fff; transform: translateX(11px); }
+.toggle-input:focus-visible + .toggle-track { outline: 2px solid #38bdf8; outline-offset: 2px; }
 .canvas { position: relative; flex: 1; min-height: 0; background-color: rgba(10,10,11,.92); background-image: radial-gradient(circle, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 24px 24px; }
 .canvas-host { position: absolute; inset: 0 0 72px; overflow: hidden; }
 .canvas-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }

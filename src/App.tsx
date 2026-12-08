@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import appIcon from "../src-tauri/icons/32x32.png";
 import "./index.css";
 import Canvas from "./canvas/Canvas";
+import Settings, { usePrefs } from "./Settings";
 import { Config, Link, Monitor } from "./types/monitor";
 
 function App() {
@@ -12,8 +13,9 @@ function App() {
   const [config, setConfig] = useState<Config>({ enabled: true, links: [] });
   const [wallpapers, setWallpapers] = useState<Record<string, string | null>>({});
   const [captures, setCaptures] = useState<Record<string, string | null>>({});
-  const [screenCaptureAllowed, setScreenCaptureAllowed] = useState(true);
   const [permission, setPermission] = useState<boolean | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const prefs = usePrefs();
   const [maximized, setMaximized] = useState(false);
   const isWindows = navigator.userAgent.includes("Windows");
   const isMac = navigator.userAgent.includes("Macintosh");
@@ -30,8 +32,11 @@ function App() {
   useEffect(() => {
     reload();
     invoke<boolean>("permission").then(setPermission);
-    invoke<boolean>("screen_capture_allowed").then(setScreenCaptureAllowed);
-    const unlisten = Promise.all([listen("monitors-changed", reload), listen("config-changed", reload)]);
+    const unlisten = Promise.all([
+      listen("monitors-changed", reload),
+      listen("config-changed", reload),
+      listen("open-settings", () => setShowSettings(true)),
+    ]);
     return () => { unlisten.then((stops) => stops.forEach((stop) => stop())); };
   }, []);
 
@@ -51,6 +56,10 @@ function App() {
   }, [permission]);
 
   useEffect(() => {
+    if (!prefs.liveScreens || showSettings) {
+      setCaptures({});
+      return;
+    }
     let stopped = false;
     let running = false;
     let timer: number | undefined;
@@ -62,7 +71,7 @@ function App() {
         if (!stopped) setCaptures(Object.fromEntries(entries));
       } finally {
         running = false;
-        if (!stopped && document.visibilityState === "visible") timer = window.setTimeout(tick, 1000);
+        if (!stopped && document.visibilityState === "visible") timer = window.setTimeout(tick, prefs.refreshSecs * 1000);
       }
     };
     const visibilityChanged = () => {
@@ -76,12 +85,30 @@ function App() {
       if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", visibilityChanged);
     };
-  }, [monitors]);
+  }, [monitors, prefs.liveScreens, prefs.refreshSecs, showSettings]);
 
   function save(next: Config) {
     setConfig(next);
     invoke("save", { config: next });
   }
+
+  function setEnabled(on: boolean) {
+    setConfig({ ...config, enabled: on });
+    invoke("set_enabled", { on });
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "," && (isMac ? e.metaKey : e.ctrlKey)) {
+        e.preventDefault();
+        setShowSettings((open) => !open);
+      } else if (showSettings && e.key === "Escape" && !(e.target as Element).closest("input")) {
+        setShowSettings(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   return (
     <div className={`app-shell ${isWindows ? "windows" : isMac ? "macos" : ""}`}>
@@ -90,11 +117,15 @@ function App() {
       }}>
         <div className="brand" data-tauri-drag-region><img src={appIcon} alt="" /><span className="wordmark">ned</span></div>
         <div className="header-actions">
-          {isMac && !screenCaptureAllowed && (
-            <button className="text-button" onClick={() => invoke<boolean>("request_screen_capture").then(setScreenCaptureAllowed)}>
-              Show screen content
-            </button>
-          )}
+          <label className="toggle-label" title={config.enabled ? "ned is on" : "ned is off"}>
+            <input type="checkbox" className="toggle-input" checked={config.enabled} aria-label="ned on"
+              onChange={(e) => setEnabled(e.target.checked)} />
+            <span className="toggle-track" aria-hidden="true"><span /></span>
+          </label>
+          <button className={`icon-button ${showSettings ? "active" : ""}`} title={`Settings (${isMac ? "⌘," : "Ctrl+,"})`} aria-label="Settings"
+            aria-pressed={showSettings} onClick={() => setShowSettings(!showSettings)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.6 1.6-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.6 1.6-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.6-1.6 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.6-1.6 1.6 1 1.2-.5z" /><circle cx="8" cy="8" r="2.1" /></svg>
+          </button>
         </div>
         {isWindows && <div className="window-controls">
           <button aria-label="Minimize" onClick={() => getCurrentWindow().minimize()}><svg viewBox="0 0 10 10"><path d="M1 5.5h8" /></svg></button>
@@ -110,7 +141,9 @@ function App() {
         </div>
       )}
 
-      <Canvas monitors={monitors} links={config.links} onSave={(links: Link[]) => save({ ...config, links })} captures={captures} wallpapers={wallpapers} />
+      {showSettings && <Settings />}
+      <Canvas monitors={monitors} links={config.links} enabled={config.enabled} hidden={showSettings}
+        onSave={(links: Link[]) => save({ ...config, links })} captures={captures} wallpapers={wallpapers} />
     </div>
   );
 }

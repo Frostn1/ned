@@ -34,10 +34,10 @@ use winapi::{
     },
 };
 
-use super::{ENABLED, STATE};
+use super::{tuning, ENABLED, STATE};
 use crate::{
     border::Border,
-    edges::{teleport, Point},
+    edges::{route, Point},
     monitor::Monitor,
 };
 
@@ -306,14 +306,16 @@ pub(crate) fn capture(id: &str) -> Option<image::DynamicImage> {
 }
 
 unsafe extern "system" fn on_mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION && wparam == WM_MOUSEMOVE as WPARAM && ENABLED.load(Ordering::Relaxed) {
+    if code == HC_ACTION && wparam == WM_MOUSEMOVE as WPARAM {
         let to = (*(lparam as *const MSLLHOOKSTRUCT)).pt;
         let mut from = POINT { x: 0, y: 0 };
         GetCursorPos(&mut from);
         if let Ok(state) = STATE.try_read() {
-            if let Some(p) = teleport(
+            if let Some(p) = route(
+                ENABLED.load(Ordering::Relaxed),
                 &state.0,
                 &state.1,
+                tuning(),
                 Point {
                     x: from.x,
                     y: from.y,
@@ -505,7 +507,14 @@ mod tests {
             start: 0.0,
             end: 0.5,
         };
-        super::super::set_state(monitors, vec![Link { a, b }]);
+        super::super::set_state(
+            monitors,
+            vec![Link {
+                a,
+                b,
+                disabled: false,
+            }],
+        );
         ENABLED.store(true, Ordering::Relaxed);
         start_hook(None);
         std::thread::sleep(Duration::from_millis(300));
