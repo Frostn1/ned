@@ -25,9 +25,12 @@ out['mac']=svg(1024, f'<path d="{squircle(100,100,824)}" fill="{T}"/><path d="{s
 # Windows full-bleed tile, per-size stroke weights
 for s,sw,aw,pad in ((1024,6.5,8,0.12),(256,6.5,8,0.12),(64,7.5,9,0.09),(48,8,10,0.08),(32,8.5,10.5,0.06),(24,9.5,12,0.04),(16,11,13,0.02)):
     p=s*pad; out[f'win{s}']=svg(s, tile(s, s*0.22)+glyph((p, p, s-2*p),sw,aw))
-for name,col in (('tray-dark',W),('tray-light','#1b1c1f'),('tray-dark-off','#eceef2'),('tray-light-off','#1b1c1f')):
-    for s in (32,64):
-        out[f'{name}{s}']=svg(s, ('<g opacity=".42">' if 'off' in name else '<g>')+glyph((0,0,s),11,13,col,col,'none')+'</g>')
+# Tray: white on dark taskbars, black on light, faded when ned is off; macOS template is 36 px (18 pt @2x)
+for s,sw,aw in ((16,11,13),(20,10,12),(24,9.5,12),(32,8.5,10.5),(36,9,11)):
+    for name,col in (('white','#ffffff'),('black','#000000')):
+        if s==36 and name=='white': continue
+        for off in ('','-off'):
+            out[(f'mac-template{off}' if s==36 else f'{name}-{s}{off}')]=svg(s,('<g opacity=".42">' if off else '<g>')+glyph((0,0,s),sw,aw,col,col,'none')+'</g>')
 import json; json.dump(out, open('svgs.json','w'))
 html='<html><body style="margin:0;background:transparent">'; x=0; pos={}
 for k,v in out.items():
