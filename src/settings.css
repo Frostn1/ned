@@ -5,9 +5,6 @@
 .header-actions .toggle-label { padding: 6px 0; }
 
 .ned-off { filter: saturate(0); opacity: .5; }
-.canvas.is-off .portal-chip::before { filter: saturate(0); }
-.portal-chip.is-disabled::before { opacity: .25; }
-.portal-chip.is-disabled .chip-label { opacity: .6; }
 .portal-disabled path:not([stroke="transparent"]), .portal-disabled line:not([stroke="transparent"]) { stroke-dasharray: 6 6; opacity: .4; }
 .portal-disabled path[pathLength] { display: none; }
 

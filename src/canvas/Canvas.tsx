@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Edge, Link, Monitor, Side } from "../types/monitor";
 import { PORTAL_COLOURS, colourIndices, linkKeys, nextColour } from "./colours";
 import {
@@ -30,14 +30,6 @@ const TWEEN_MS = 120;
 const CUT_COLOUR = "#f87171";
 const IDLE_EDGE = "#3a3d44";
 
-const pct = (f: number) => Math.round(f * 100);
-const describe = (e: Edge, monitors: Monitor[]) =>
-  `${monitors.find((m) => m.id === e.monitor)?.model ?? e.monitor} ${e.side}` + (e.start > 0 || e.end < 1 ? ` ${pct(e.start)}-${pct(e.end)}%` : "");
-// Displays numbered left to right, top to bottom, as Windows does in its own display settings.
-const shortName = (e: Edge, monitors: Monitor[]) => {
-  const order = [...monitors].sort((p, q) => p.border.left - q.border.left || p.border.top - q.border.top);
-  return `${order.findIndex((m) => m.id === e.monitor) + 1} ${e.side}`;
-};
 const sameLinks = (p: Link[], q: Link[]) => JSON.stringify(p) === JSON.stringify(q);
 const setupKey = (monitors: Monitor[]) =>
   "ned.layout." + monitors.map((m) => `${m.id}@${m.border.left},${m.border.top},${m.width}x${m.height}`).sort().join(";");
@@ -803,12 +795,13 @@ export default function Canvas({ monitors, links, enabled, hidden, onSave, captu
 
       {menu && (
         <div className="canvas-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
-          {menu.link !== null && (
+          {menu.link !== null && (<>
             <button onClick={() => {
               commit(links.map((l, j) => (j === menu.link ? { ...l, disabled: !l.disabled } : l)));
               setMenu(null);
             }}>{links[menu.link]?.disabled ? "Enable portal" : "Disable portal"}</button>
-          )}
+            <button onClick={() => { remove(menu.link!); setMenu(null); }}>Remove portal</button>
+          </>)}
           <button disabled={!moved} onClick={resetLayout}>Reset layout</button>
         </div>
       )}
@@ -822,28 +815,6 @@ export default function Canvas({ monitors, links, enabled, hidden, onSave, captu
         </div>
       )}
 
-      {links.length === 0 && toast === null && <div className="empty-state"><strong>Link two edges</strong><span>Drag from any screen edge onto another edge. The cursor will cross between them.</span></div>}
-      {links.length > 0 && (
-        <footer className="command-bar">
-          <ul className="portal-list">
-            {links.map((l, i) => (
-              <li key={ids.current[i]} className={`portal-chip ${sel === i ? "selected" : ""} ${l.disabled ? "is-disabled" : ""}`} role="button" tabIndex={0}
-                style={{ "--portal": PORTAL_COLOURS[colourIndices(links, picked)[i]] } as CSSProperties}
-                onClick={() => setSelected(i)} onKeyDown={(event) => { if (event.key === "Enter") setSelected(i); }}>
-                <span className="chip-label" title={`${describe(l.a, monitors)} ↔ ${describe(l.b, monitors)}`}>{shortName(l.a, monitors)} ↔ {shortName(l.b, monitors)}</span>
-                <button className="chip-delete" aria-label="Delete portal" onClick={(e) => { e.stopPropagation(); remove(i); }}>
-                  <svg viewBox="0 0 10 10"><path d="m2 2 6 6m0-6-6 6" /></svg>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="key-hints" aria-label="Keyboard and mouse shortcuts">
-            <span><kbd>Del</kbd> Remove</span>
-            <span><kbd>Esc</kbd> Cancel</span>
-            <span><kbd>Ctrl-drag</kbd> Cut</span>
-          </div>
-        </footer>
-      )}
     </div>
   );
 }

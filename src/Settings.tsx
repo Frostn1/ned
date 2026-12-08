@@ -11,7 +11,7 @@ type SettingsView = { prefs: Prefs; defaultHotkey: string; hotkeyError: string |
 
 export const DEFAULT_PREFS: Prefs = { hotkey: "", liveScreens: true, refreshSecs: 1, inset: 4, deadzone: 0 };
 
-const WEBSITE = "https://ned-site.aui-svi.workers.dev";
+const WEBSITE = "https://creste.dev/ned";
 const GITHUB = "https://github.com/Frostn1/ned";
 const SECTIONS = ["General", "Portals", "Setups", "About"] as const;
 type Section = (typeof SECTIONS)[number];

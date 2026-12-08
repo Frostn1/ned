@@ -7,7 +7,7 @@ use tauri::{
     AppHandle, Manager, Wry,
 };
 
-pub(crate) const WEBSITE: &str = "https://ned-site.aui-svi.workers.dev";
+pub(crate) const WEBSITE: &str = "https://creste.dev/ned";
 
 pub(crate) struct Tray {
     icon: TrayIcon<Wry>,
