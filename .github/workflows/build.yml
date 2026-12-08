@@ -34,6 +34,7 @@ jobs:
         working-directory: src-tauri
         run: cargo test --lib
       - run: bun install --frozen-lockfile
+      - run: bun test
       - name: Build Windows bundle
         if: runner.os == 'Windows'
         run: bunx tauri build --bundles ${{ matrix.bundles }}
