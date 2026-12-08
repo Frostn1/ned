@@ -18,7 +18,7 @@ Windows and macOS only let the cursor cross where two monitors touch. ned lets y
 [Download](#download) · [How it works](#how-it-works) · [Examples](#examples) · [Limits](#limits) · [Develop](#develop)
 
 <p align="center">
-  <img src="docs/ned-ui.png" width="600" alt="The ned window: two 2560x1440 displays drawn to scale. A portal links the lower half of Display 1 right to Display 2 left, another links Display 1 top to Display 1 bottom, and both are listed in the bar at the bottom">
+  <img src="docs/ned-ui.png" width="600" alt="The ned window: two 2560x1440 monitors drawn to scale with their model names. One portal wraps the right edge of one monitor round to the left edge of the other, another joins the two top edges, and both are listed in the bar at the bottom">
   <br>
   <sub>The real ned window on Windows: two portals made by dragging edge to edge, one resized to half its edge, each in its own colour.</sub>
 </p>
@@ -30,7 +30,7 @@ Monitors sit side by side, but nothing says the cursor has to stop at a dead edg
 ## How it works
 
 <p align="center">
-  <img src="docs/img/how-it-works.png" width="600" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 50% down Display 1's right edge and lands 50% down Display 2's left edge, 4 px in. On Windows ned uses a WH_MOUSE_LL hook and SetCursorPos, on macOS a CGEventTap and CGWarpMouseCursorPosition; the original move is swallowed, displays are saved by stable id, and ned keeps running in the tray or menu bar.">
+  <img src="docs/img/how-it-works.png" width="600" alt="Display 1's right edge is linked to Display 2's left edge. The cursor leaves 50% down Display 1's right edge and lands 50% down Display 2's left edge, 4 px in. On Windows ned uses a WH_MOUSE_LL hook and SetCursorPos, on macOS a CGEventTap and CGWarpMouseCursorPosition; the original move is swallowed, portals are kept per monitor setup, and ned keeps running in the tray or menu bar.">
 </p>
 
 - **WH_MOUSE_LL hook on Windows.** A low-level mouse hook runs on its own thread with its own message loop. It never blocks, so Windows doesn't drop it.
@@ -40,7 +40,10 @@ Monitors sit side by side, but nothing says the cursor has to stop at a dead edg
 - **DPI aware.** On Windows the hook and the monitor list both use per-monitor DPI v2 physical pixels; on macOS both use the same global point space, so mixed Retina setups line up.
 - **Links work both ways.** One link from A to B also takes the cursor from B to A.
 - **Stable display ids.** Portals are saved against the monitor's device path (Windows) or display UUID (macOS), so renumbered displays keep their portals. Older name-based files are converted on load.
-- **Runs in the tray.** Closing the window keeps ned running in the tray or menu bar, with Open, Teleport on, Start at login and Quit.
+- **Portals per monitor setup.** Unplug a display and its portals go inactive but stay saved. Plug it back in and they work again. A setup ned hasn't seen starts with only the portals whose displays are all there.
+- **Follows display changes.** A change of resolution, scaling, arrangement or main display re-lays out the window and the teleport at once (`WM_DISPLAYCHANGE` on Windows, `CGDisplayRegisterReconfigurationCallback` on macOS).
+- **Live screens.** Each display in the window shows a thumbnail of what's on it, refreshed once a second while the window is open. On macOS that needs Screen Recording access, which ned only asks for when you click **Show screen content**; until then it shows the wallpaper.
+- **Runs in the tray.** Closing the window keeps ned running in the tray or menu bar, with Open ned, Pause, Start at login and Quit.
 
 ## Download
 
@@ -54,10 +57,10 @@ Then:
 
 1. Open ned. Your monitors are drawn to scale.
 2. Drag from one edge onto the edge the cursor should come out of. Each portal gets its own colour.
-3. Drag a portal's round ends to cover only part of an edge, drag its bar to slide it, and press Delete to remove it. One edge can hold several portals side by side.
+3. Select a portal and drag its ends to cover only part of an edge, drag the middle to slide it, and press Delete to remove it. One edge can hold several portals side by side.
 4. Close the window and ned keeps running in the tray or menu bar. Turn on **Start at login** to have it there after a restart.
 
-Links and the on/off switch are saved in `%APPDATA%\com.ned.app\links.json` on Windows and `~/Library/Application Support/com.ned.app/links.json` on macOS.
+Portals and the Pause state are saved in `%APPDATA%\com.ned.app\links.json` on Windows and `~/Library/Application Support/com.ned.app/links.json` on macOS.
 
 ## Examples
 
